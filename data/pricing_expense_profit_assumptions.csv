@@ -1,0 +1,10 @@
+item,value,type,basis
+commission,0.125,variable,% of written premium
+premium_tax,0.03,variable,% of written premium
+other_acquisition_variable,0.02,variable,% of written premium (aggregator fees)
+general_expense_fixed,0.075,fixed,% of current-level premium; treat as fixed per policy
+ulae_pct_of_loss,0.06,lae,unallocated LAE as % of ultimate loss
+profit_and_contingencies,0.05,profit,"% of premium, target"
+cat_load_pct_of_premium,0.03,cat,long-run cat loss ratio from client's cat model
+rates_in_effect_months,12.0,term,new rates expected to stay in force 12 months
+policy_term_months,12.0,term,annual policies

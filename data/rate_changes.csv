@@ -1,0 +1,11 @@
+effective_date,pct_change,status,description
+2019-04-01,0.02,implemented,Annual base rate review
+2020-07-01,-0.02,implemented,COVID lockdown frequency give-back
+2021-04-01,0.015,implemented,Annual base rate review
+2022-01-01,0.04,implemented,Claims inflation response
+2022-10-01,0.06,implemented,Claims inflation response (parts and labour)
+2023-07-01,0.08,implemented,Claims inflation response (BI and repair costs)
+2024-04-01,0.065,implemented,Annual base rate review
+2025-01-01,0.04,implemented,Annual base rate review
+2025-07-01,0.03,implemented,Mid-year adjustment
+2026-01-01,0.025,approved_not_yet_effective,Approved by board Nov-2025; live 1-Jan-2026

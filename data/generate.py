@@ -1,0 +1,316 @@
+"""
+Synthetic motor insurer: Larkspur Motor Insurance (fictional).
+
+Run from the repo root:   python data/generate.py
+
+Every table gets its OWN random stream, derived from the master SEED and the
+table name.  This means a new table can be added later without changing a
+single number in the existing ones.  RULE: never edit an existing section's
+logic or stream name; only append new sections.
+
+Outputs (all CSV, written next to this file):
+  core      policies.csv, claims.csv, claim_payments.csv, claim_valuations.csv
+  pricing   rate_changes.csv, pricing_expense_profit_assumptions.csv
+"""
+from __future__ import annotations
+
+import zlib
+from datetime import date, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+SEED = 20190101
+OUT = Path(__file__).resolve().parent
+CUTOFF = date(2025, 12, 31)          # data extract date (inclusive)
+YEARS = list(range(2019, 2026))
+
+
+def rng_for(name: str) -> np.random.Generator:
+    """Independent, reproducible random stream per table."""
+    return np.random.default_rng([SEED, zlib.crc32(name.encode())])
+
+
+# --------------------------------------------------------------------------
+# Rate history (deterministic).  Used by the premium generator, and written
+# out as the pricing track's rate_changes.csv.
+# --------------------------------------------------------------------------
+RATE_CHANGES = [
+    # effective_date, pct_change, status, description
+    (date(2019, 4, 1), 0.020, "implemented", "Annual base rate review"),
+    (date(2020, 7, 1), -0.020, "implemented", "COVID lockdown frequency give-back"),
+    (date(2021, 4, 1), 0.015, "implemented", "Annual base rate review"),
+    (date(2022, 1, 1), 0.040, "implemented", "Claims inflation response"),
+    (date(2022, 10, 1), 0.060, "implemented", "Claims inflation response (parts and labour)"),
+    (date(2023, 7, 1), 0.080, "implemented", "Claims inflation response (BI and repair costs)"),
+    (date(2024, 4, 1), 0.065, "implemented", "Annual base rate review"),
+    (date(2025, 1, 1), 0.040, "implemented", "Annual base rate review"),
+    (date(2025, 7, 1), 0.030, "implemented", "Mid-year adjustment"),
+    (date(2026, 1, 1), 0.025, "approved_not_yet_effective", "Approved by board Nov-2025; live 1-Jan-2026"),
+]
+
+
+def rate_index(d: date) -> float:
+    idx = 1.0
+    for eff, pct, status, _ in RATE_CHANGES:
+        if status == "implemented" and eff <= d:
+            idx *= 1 + pct
+    return idx
+
+
+AGE_BANDS = ["17-24", "25-34", "35-49", "50-64", "65+"]
+AGE_RANGES = [(17, 24), (25, 34), (35, 49), (50, 64), (65, 85)]
+TERRS = ["T1", "T2", "T3", "T4", "T5"]
+TERR_P = [0.18, 0.22, 0.25, 0.20, 0.15]
+# young drivers concentrate in the urban territory (T1) -> age/territory correlation
+AGE_P_BY_TERR = {
+    "T1": [0.22, 0.28, 0.25, 0.15, 0.10],
+    "T2": [0.14, 0.24, 0.30, 0.20, 0.12],
+    "T3": [0.10, 0.20, 0.32, 0.24, 0.14],
+    "T4": [0.07, 0.16, 0.32, 0.28, 0.17],
+    "T5": [0.05, 0.13, 0.30, 0.30, 0.22],
+}
+VG_P = [0.15, 0.25, 0.30, 0.20, 0.10]
+POLICIES_PER_YEAR = {2019: 4800, 2020: 4700, 2021: 4900, 2022: 5100, 2023: 5300, 2024: 5500, 2025: 5700}
+
+# the insurer's own (imperfect) rating structure
+PREM_BASE = 1315.0
+PREM_AGE = dict(zip(AGE_BANDS, [1.80, 1.25, 1.00, 0.92, 1.05]))
+PREM_TERR = dict(zip(TERRS, [1.25, 1.10, 1.00, 0.92, 0.85]))
+PREM_VG = {1: 0.80, 2: 0.90, 3: 1.00, 4: 1.15, 5: 1.35}
+
+# "true" risk
+FREQ = {"OD": 0.075, "TPBI": 0.022}
+FREQ_AGE = dict(zip(AGE_BANDS, [2.10, 1.35, 1.00, 0.88, 1.12]))
+FREQ_TERR = dict(zip(TERRS, [1.40, 1.15, 1.00, 0.88, 0.78]))
+SEV_MEAN = {"OD": 3200.0, "TPBI": 22000.0}
+SEV_SIGMA = {"OD": 0.80, "TPBI": 0.95}
+SEV_TREND = {"OD": 0.065, "TPBI": 0.070}
+SEV_VG_OD = {1: 0.75, 2: 0.90, 3: 1.00, 4: 1.20, 5: 1.45}
+FREQ_TREND = -0.01
+REF_DATE = date(2019, 7, 1)
+LARGE_THRESHOLD = 250_000.0
+
+CAT_EVENTS = [
+    # id, date, territories -> claim probability, OD severity mean
+    ("CAT2021-HAIL", date(2021, 6, 19), {"T2": 0.030, "T3": 0.045}, 4500.0),
+    ("CAT2024-FLOOD", date(2024, 10, 27), {"T4": 0.050, "T5": 0.050}, 9000.0),
+]
+
+
+def yrs(d: date, ref: date = REF_DATE) -> float:
+    return (d - ref).days / 365.25
+
+
+def time_mult(d: date) -> float:
+    m = (1 + FREQ_TREND) ** yrs(d)
+    if date(2020, 3, 15) <= d <= date(2020, 12, 31):
+        m *= 0.72
+    elif date(2021, 1, 1) <= d <= date(2021, 6, 30):
+        m *= 0.88
+    return m
+
+
+def anniversary(d: date) -> date:
+    try:
+        return d.replace(year=d.year + 1)
+    except ValueError:  # 29 Feb
+        return date(d.year + 1, 3, 1)
+
+
+def band_of(age: int) -> str:
+    for b, (lo, hi) in zip(AGE_BANDS, AGE_RANGES):
+        if lo <= age <= hi:
+            return b
+    return AGE_BANDS[-1]
+
+
+# --------------------------------------------------------------------------
+# CORE 1: policies
+# --------------------------------------------------------------------------
+def make_policies() -> pd.DataFrame:
+    rng = rng_for("policies")
+    rows = []
+    pid = 0
+    for yr in YEARS:
+        n = POLICIES_PER_YEAR[yr]
+        ndays = (date(yr + 1, 1, 1) - date(yr, 1, 1)).days
+        offs = np.sort(rng.integers(0, ndays, n))
+        terr = rng.choice(TERRS, size=n, p=TERR_P)
+        vg = rng.choice([1, 2, 3, 4, 5], size=n, p=VG_P)
+        cancel = rng.random(n) < 0.07
+        cancel_day = rng.integers(15, 331, n)
+        noise = rng.lognormal(0.0, 0.04, n)
+        band_u = rng.random(n)
+        age_u = rng.random(n)
+        for i in range(n):
+            pid += 1
+            start = date(yr, 1, 1) + timedelta(days=int(offs[i]))
+            anniv = anniversary(start)
+            term_days = (anniv - start).days
+            p = np.cumsum(AGE_P_BY_TERR[terr[i]])
+            b = int(np.searchsorted(p, band_u[i]))
+            lo, hi = AGE_RANGES[b]
+            age = lo + int(age_u[i] * (hi - lo + 1))
+            full = (PREM_BASE * PREM_AGE[AGE_BANDS[b]] * PREM_TERR[terr[i]] * PREM_VG[int(vg[i])]
+                    * rate_index(start) * noise[i])
+            if cancel[i]:
+                end = start + timedelta(days=int(cancel_day[i]))
+                expo = (end - start).days / term_days
+            else:
+                end, expo = anniv, 1.0
+            rows.append((f"P{pid:06d}", start, end, round(expo, 6), age, terr[i], int(vg[i]),
+                         round(full * expo, 2), "Y" if cancel[i] else "N"))
+    return pd.DataFrame(rows, columns=["policy_id", "start_date", "end_date", "written_exposure",
+                                       "driver_age", "territory", "vehicle_group",
+                                       "written_premium", "cancelled"])
+
+
+# --------------------------------------------------------------------------
+# CORE 2: claims (+ payments, + year-end valuations)
+# --------------------------------------------------------------------------
+def make_claims(pol: pd.DataFrame):
+    rng = rng_for("claims")
+    raw = []  # (policy_id, line, loss_date, ultimate, cat_id)
+    mmax = 1.02
+    for r in pol.itertuples(index=False):
+        days = (r.end_date - r.start_date).days
+        band = band_of(r.driver_age)
+        for line in ("OD", "TPBI"):
+            lam = FREQ[line] * FREQ_AGE[band] * FREQ_TERR[r.territory] * (days / 365.0) * mmax
+            for _ in range(rng.poisson(lam)):
+                ld = r.start_date + timedelta(days=int(rng.integers(0, days)))
+                if rng.random() > time_mult(ld) / mmax:
+                    continue
+                raw.append([r.policy_id, line, ld, r.vehicle_group, None])
+    # catastrophe events
+    for cat_id, cdate, probs, sev in CAT_EVENTS:
+        inforce = pol[(pol.start_date <= cdate) & (pol.end_date > cdate) & pol.territory.isin(probs)]
+        for r in inforce.itertuples(index=False):
+            if rng.random() < probs[r.territory]:
+                raw.append([r.policy_id, "OD", cdate, r.vehicle_group, cat_id])
+
+    claims, pays, vals = [], [], []
+    cid = 0
+    for policy_id, line, ld, vg, cat_id in sorted(raw, key=lambda x: (x[2], x[0], x[1])):
+        # ---- ultimate cost
+        if cat_id:
+            mean = [c for c in CAT_EVENTS if c[0] == cat_id][0][3] * SEV_VG_OD[vg]
+            sig = 0.6
+        else:
+            mean = SEV_MEAN[line] * (1 + SEV_TREND[line]) ** yrs(ld)
+            if line == "OD":
+                mean *= SEV_VG_OD[vg]
+            sig = SEV_SIGMA[line]
+        ult = rng.lognormal(np.log(mean) - sig ** 2 / 2, sig)
+        large_draw = line == "TPBI" and rng.random() < 0.004
+        if large_draw:
+            ult = min(LARGE_THRESHOLD * (1 - rng.random()) ** (-1 / 1.8), 900_000.0)
+        ult = max(round(ult, 2), 150.0)
+        # ---- reporting
+        if line == "OD":
+            delay = rng.exponential(12)
+        else:
+            delay = rng.exponential(90) + (rng.exponential(400) if rng.random() < 0.10 else 0)
+        rd = ld + timedelta(days=int(delay))
+        # ---- payment schedule
+        if line == "OD":
+            t1 = rd + timedelta(days=int(5 + rng.exponential(30)))
+            if rng.random() < 0.7:
+                sched = [(t1, ult)]
+            else:
+                t2 = t1 + timedelta(days=int(10 + rng.exponential(60)))
+                sched = [(t1, round(ult * 0.7, 2)), (t2, round(ult - round(ult * 0.7, 2), 2))]
+        else:
+            mean_settle = 4.0 if ult > 100_000 else 1.8
+            settle_yrs = min(rng.lognormal(np.log(mean_settle) - 0.25, 0.7), 9.0)
+            settle = rd + timedelta(days=int(60 + settle_yrs * 365))
+            k = int(rng.integers(1, 6))
+            span = (settle - rd).days
+            times = sorted(rd + timedelta(days=int(30 + span * u)) for u in rng.random(k - 1)) + [settle]
+            w = rng.random(k)
+            w[-1] += 1.0  # final settlement is the biggest
+            amts = np.round(ult * w / w.sum(), 2)
+            amts[-1] = round(ult - amts[:-1].sum(), 2)
+            sched = list(zip(times, amts.tolist()))
+        # case-reserve adequacy (per claim); TPBI under-reserved early, improves with age
+        base_adeq = 0.95 if line == "OD" else 0.80
+        sd0 = 0.30 if line == "TPBI" else 0.10
+        adeq_noise = rng.lognormal(-(sd0 ** 2) / 2, sd0)   # fixed per claim, shrinks with age
+
+        if ld > CUTOFF or rd > CUTOFF:
+            continue  # not yet occurred / IBNR: not in the extract
+        cid += 1
+        claim_id = f"C{cid:06d}"
+        final_date = sched[-1][0]
+
+        def snapshot(v: date):
+            paid = round(sum(a for t, a in sched if t <= v), 2)
+            if final_date <= v:
+                return paid, 0.0, "closed"
+            age_y = max(v.year - rd.year, 0)
+            adeq = min(base_adeq + 0.05 * age_y, 1.0) * adeq_noise ** (0.6 ** age_y)
+            case = max(round(ult * adeq - paid, -1), 100.0)
+            return paid, case, "open"
+
+        for vy in range(rd.year, CUTOFF.year + 1):
+            v = date(vy, 12, 31)
+            paid, case, st = snapshot(v)
+            vals.append((claim_id, v, paid, case, round(paid + case, 2), st))
+        for t, a in sched:
+            if t <= CUTOFF:
+                pays.append((claim_id, t, a))
+        paid, case, st = snapshot(CUTOFF)
+        paid_dates = [t for t, _ in sched if t <= CUTOFF]
+        claims.append((claim_id, policy_id, line, ld, rd,
+                       min(paid_dates) if paid_dates else None, max(paid_dates) if paid_dates else None,
+                       paid, case, round(paid + case, 2), st,
+                       "Y" if paid + case >= LARGE_THRESHOLD else "N", cat_id or ""))
+
+    claims = pd.DataFrame(claims, columns=[
+        "claim_id", "policy_id", "line", "loss_date", "report_date", "first_payment_date",
+        "last_payment_date", "paid_to_date", "case_reserve", "incurred", "status",
+        "large_loss_flag", "cat_event_id"])
+    pays = pd.DataFrame(pays, columns=["claim_id", "payment_date", "amount"])
+    vals = pd.DataFrame(vals, columns=["claim_id", "valuation_date", "paid_to_date",
+                                       "case_reserve", "incurred", "status"])
+    return claims, pays, vals
+
+
+# --------------------------------------------------------------------------
+# PRICING TRACK additions (deterministic)
+# --------------------------------------------------------------------------
+def make_rate_changes() -> pd.DataFrame:
+    return pd.DataFrame(RATE_CHANGES, columns=["effective_date", "pct_change", "status", "description"])
+
+
+def make_expense_profit() -> pd.DataFrame:
+    rows = [
+        ("commission", 0.125, "variable", "% of written premium"),
+        ("premium_tax", 0.030, "variable", "% of written premium"),
+        ("other_acquisition_variable", 0.020, "variable", "% of written premium (aggregator fees)"),
+        ("general_expense_fixed", 0.075, "fixed", "% of current-level premium; treat as fixed per policy"),
+        ("ulae_pct_of_loss", 0.060, "lae", "unallocated LAE as % of ultimate loss"),
+        ("profit_and_contingencies", 0.050, "profit", "% of premium, target"),
+        ("cat_load_pct_of_premium", 0.030, "cat", "long-run cat loss ratio from client's cat model"),
+        ("rates_in_effect_months", 12, "term", "new rates expected to stay in force 12 months"),
+        ("policy_term_months", 12, "term", "annual policies"),
+    ]
+    return pd.DataFrame(rows, columns=["item", "value", "type", "basis"])
+
+
+def main():
+    pol = make_policies()
+    claims, pays, vals = make_claims(pol)
+    pol.to_csv(OUT / "policies.csv", index=False)
+    claims.to_csv(OUT / "claims.csv", index=False)
+    pays.to_csv(OUT / "claim_payments.csv", index=False)
+    vals.to_csv(OUT / "claim_valuations.csv", index=False)
+    make_rate_changes().to_csv(OUT / "rate_changes.csv", index=False)
+    make_expense_profit().to_csv(OUT / "pricing_expense_profit_assumptions.csv", index=False)
+    print(f"policies {len(pol):,}  claims {len(claims):,}  payments {len(pays):,}  valuations {len(vals):,}")
+
+
+if __name__ == "__main__":
+    main()

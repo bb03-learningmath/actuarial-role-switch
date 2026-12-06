@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+~$*.xlsx
+~$*.xlsm
+pricing/A_rate_indication/03_ultimate_losses/triangle_incurred.xlsx
