@@ -11,6 +11,8 @@ logic or stream name; only append new sections.
 Outputs (all CSV, written next to this file):
   core      policies.csv, claims.csv, claim_payments.csv, claim_valuations.csv
   pricing   rate_changes.csv, pricing_expense_profit_assumptions.csv
+  pricing B rating_plan.csv, policy_features.csv,
+            holdout_policies_2026.csv, holdout_claims_2026.csv
 """
 from __future__ import annotations
 
@@ -300,6 +302,318 @@ def make_expense_profit() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["item", "value", "type", "basis"])
 
 
+# --------------------------------------------------------------------------
+# PRICING TRACK B additions: current rating plan, extra rating features and a
+# 2026 holdout year.  Added after track A; nothing above this line changed.
+#
+# How the extra features stay consistent with claims that already exist:
+#   * The claims stream is re-run with a later cutoff (_replay_claims).  The
+#     draws are identical to make_claims, so we know every policy's FULL-term
+#     non-cat claim count, including claims after 31-Dec-2025.
+#   * Each policy's features are drawn from their prior GIVEN that count
+#     (rejection sampling on the Poisson likelihood).  The result is a joint
+#     distribution in which the features genuinely predict frequency, with
+#     multipliers FEAT_* normalised within each age band (so the marginal age
+#     effect is unchanged).
+#   * New 2026 business is simulated forward with the same multipliers.
+# --------------------------------------------------------------------------
+PLAN_EFFECTIVE = date(2026, 1, 1)
+HOLDOUT_CUTOFF = date(2026, 12, 31)
+HOLDOUT_NEW_POLICIES = 5900
+
+NCD_LEVELS = list(range(10))  # 9 means 9 or more years
+FEAT_NCD = [1.70, 1.48, 1.32, 1.20, 1.10, 1.03, 1.00, 0.99, 0.98, 0.97]
+MILEAGE_MEDIAN, MILEAGE_SIGMA, MILEAGE_POWER = 7500.0, 0.45, 0.30
+PAY_MONTHLY_P = dict(zip(AGE_BANDS, [0.60, 0.45, 0.35, 0.30, 0.25]))
+FEAT_PAY_MONTHLY = 1.10
+GENDER_M_P, FEAT_GENDER_M = 0.55, 1.15   # gender: in the data, NOT allowed in a UK rating plan
+
+
+def plan_base_rate() -> float:
+    return round(PREM_BASE * rate_index(date(2025, 12, 31)) * 1.025, 2)
+
+
+def make_rating_plan() -> pd.DataFrame:
+    rows = [("BASE", "ALL", "", "", plan_base_rate())]
+    for b, (lo, hi) in zip(AGE_BANDS, AGE_RANGES):
+        rows.append(("AGE_BAND", b, lo, hi if b != "65+" else 99, PREM_AGE[b]))
+    rows += [("TERRITORY", t, "", "", PREM_TERR[t]) for t in TERRS]
+    rows += [("VEHICLE_GROUP", str(v), v, v, PREM_VG[v]) for v in range(1, 6)]
+    df = pd.DataFrame(rows, columns=["factor", "level", "low", "high", "value"])
+    df["effective_date"] = PLAN_EFFECTIVE
+    return df
+
+
+def _ncd_prior(age: int) -> np.ndarray:
+    cap = min(9, max(age - 17, 0))
+    w = np.zeros(10)
+    w[: cap + 1] = np.exp(0.6 * np.arange(cap + 1))
+    w /= w.sum()
+    u = np.zeros(10)
+    u[: cap + 1] = 1.0 / (cap + 1)
+    return 0.75 * w + 0.25 * u            # 25%: recent claim / lapsed / new to insurance
+
+
+def _mileage_from_z(z):
+    m = np.exp(np.log(MILEAGE_MEDIAN) + MILEAGE_SIGMA * np.asarray(z))
+    return np.clip(np.round(m / 500.0) * 500.0, 1000.0, 30000.0)
+
+
+def _feature_norm() -> dict:
+    """E[multiplier | age band] under the prior, so FEAT_* don't move the age effect."""
+    z = np.linspace(-8, 8, 40001)
+    wz = np.exp(-z ** 2 / 2)
+    wz /= wz.sum()
+    e_mile = float(((_mileage_from_z(z) / MILEAGE_MEDIAN) ** MILEAGE_POWER * wz).sum())
+    e_gen = 1 + (FEAT_GENDER_M - 1) * GENDER_M_P
+    out = {}
+    for b, (lo, hi) in zip(AGE_BANDS, AGE_RANGES):
+        e_ncd = np.mean([_ncd_prior(a) @ np.array(FEAT_NCD) for a in range(lo, hi + 1)])
+        e_pay = 1 + (FEAT_PAY_MONTHLY - 1) * PAY_MONTHLY_P[b]
+        out[b] = e_ncd * e_mile * e_pay * e_gen
+    return out
+
+
+def _feature_mult(ncd, miles, monthly, male, band, norm):
+    return (np.array(FEAT_NCD)[ncd] * (miles / MILEAGE_MEDIAN) ** MILEAGE_POWER
+            * np.where(monthly, FEAT_PAY_MONTHLY, 1.0) * np.where(male, FEAT_GENDER_M, 1.0)
+            / np.array([norm[b] for b in band]))
+
+
+def _draw_features_prior(rng, ages):
+    n = len(ages)
+    bands = [band_of(int(a)) for a in ages]
+    u = rng.random(n)
+    ncd = np.array([int(np.searchsorted(np.cumsum(_ncd_prior(int(a))), x)) for a, x in zip(ages, u)])
+    ncd = np.minimum(ncd, 9)
+    miles = _mileage_from_z(rng.standard_normal(n))
+    monthly = rng.random(n) < np.array([PAY_MONTHLY_P[b] for b in bands])
+    male = rng.random(n) < GENDER_M_P
+    vage = np.minimum(rng.poisson(6.0, n), 15)
+    return bands, ncd, miles, monthly, male, vage
+
+
+def _settlement(rng, line, ld, vg, cat_id):
+    """Exactly the per-claim draws of make_claims, in the same order."""
+    if cat_id:
+        mean = [c for c in CAT_EVENTS if c[0] == cat_id][0][3] * SEV_VG_OD[vg]
+        sig = 0.6
+    else:
+        mean = SEV_MEAN[line] * (1 + SEV_TREND[line]) ** yrs(ld)
+        if line == "OD":
+            mean *= SEV_VG_OD[vg]
+        sig = SEV_SIGMA[line]
+    ult = rng.lognormal(np.log(mean) - sig ** 2 / 2, sig)
+    if line == "TPBI" and rng.random() < 0.004:
+        ult = min(LARGE_THRESHOLD * (1 - rng.random()) ** (-1 / 1.8), 900_000.0)
+    ult = max(round(ult, 2), 150.0)
+    if line == "OD":
+        delay = rng.exponential(12)
+    else:
+        delay = rng.exponential(90) + (rng.exponential(400) if rng.random() < 0.10 else 0)
+    rd = ld + timedelta(days=int(delay))
+    if line == "OD":
+        t1 = rd + timedelta(days=int(5 + rng.exponential(30)))
+        if rng.random() < 0.7:
+            sched = [(t1, ult)]
+        else:
+            t2 = t1 + timedelta(days=int(10 + rng.exponential(60)))
+            sched = [(t1, round(ult * 0.7, 2)), (t2, round(ult - round(ult * 0.7, 2), 2))]
+    else:
+        mean_settle = 4.0 if ult > 100_000 else 1.8
+        settle_yrs = min(rng.lognormal(np.log(mean_settle) - 0.25, 0.7), 9.0)
+        settle = rd + timedelta(days=int(60 + settle_yrs * 365))
+        k = int(rng.integers(1, 6))
+        span = (settle - rd).days
+        times = sorted(rd + timedelta(days=int(30 + span * u)) for u in rng.random(k - 1)) + [settle]
+        w = rng.random(k)
+        w[-1] += 1.0
+        amts = np.round(ult * w / w.sum(), 2)
+        amts[-1] = round(ult - amts[:-1].sum(), 2)
+        sched = list(zip(times, amts.tolist()))
+    base_adeq = 0.95 if line == "OD" else 0.80
+    sd0 = 0.30 if line == "TPBI" else 0.10
+    adeq_noise = rng.lognormal(-(sd0 ** 2) / 2, sd0)
+    return dict(line=line, loss_date=ld, report_date=rd, ult=ult, sched=sched,
+                base_adeq=base_adeq, adeq_noise=adeq_noise, cat_id=cat_id or "")
+
+
+def _snapshot(c: dict, v: date):
+    """Same valuation rule as make_claims."""
+    sched, rd = c["sched"], c["report_date"]
+    paid = round(sum(a for t, a in sched if t <= v), 2)
+    if sched[-1][0] <= v:
+        return paid, 0.0, "closed"
+    age_y = max(v.year - rd.year, 0)
+    adeq = min(c["base_adeq"] + 0.05 * age_y, 1.0) * c["adeq_noise"] ** (0.6 ** age_y)
+    return paid, max(round(c["ult"] * adeq - paid, -1), 100.0), "open"
+
+
+def _replay_claims(pol: pd.DataFrame) -> list[dict]:
+    """Re-run the 'claims' stream with NO cutoff: every simulated claim, same draws as make_claims."""
+    rng = rng_for("claims")
+    raw = []
+    mmax = 1.02
+    for r in pol.itertuples(index=False):
+        days = (r.end_date - r.start_date).days
+        band = band_of(r.driver_age)
+        for line in ("OD", "TPBI"):
+            lam = FREQ[line] * FREQ_AGE[band] * FREQ_TERR[r.territory] * (days / 365.0) * mmax
+            for _ in range(rng.poisson(lam)):
+                ld = r.start_date + timedelta(days=int(rng.integers(0, days)))
+                if rng.random() > time_mult(ld) / mmax:
+                    continue
+                raw.append([r.policy_id, line, ld, r.vehicle_group, None])
+    for cat_id, cdate, probs, sev in CAT_EVENTS:
+        inforce = pol[(pol.start_date <= cdate) & (pol.end_date > cdate) & pol.territory.isin(probs)]
+        for r in inforce.itertuples(index=False):
+            if rng.random() < probs[r.territory]:
+                raw.append([r.policy_id, "OD", cdate, r.vehicle_group, cat_id])
+    out = []
+    for policy_id, line, ld, vg, cat_id in sorted(raw, key=lambda x: (x[2], x[0], x[1])):
+        c = _settlement(rng, line, ld, vg, cat_id)
+        c["policy_id"] = policy_id
+        out.append(c)
+    return out
+
+
+def _expected_noncat(pol: pd.DataFrame) -> np.ndarray:
+    """Full-term expected non-cat claim count per policy (both lines) under the original model."""
+    d0 = date(2019, 1, 1)
+    ndays = (date(2028, 1, 1) - d0).days
+    tm = np.array([time_mult(d0 + timedelta(days=i)) for i in range(ndays)])
+    cum = np.concatenate([[0.0], np.cumsum(tm)])
+    s = np.array([(d - d0).days for d in pol.start_date])
+    e = np.array([(d - d0).days for d in pol.end_date])
+    integral = cum[e] - cum[s]
+    fa = np.array([FREQ_AGE[band_of(a)] for a in pol.driver_age])
+    ft = np.array([FREQ_TERR[t] for t in pol.territory])
+    return (FREQ["OD"] + FREQ["TPBI"]) * fa * ft * integral / 365.0
+
+
+def make_policy_features(pol: pd.DataFrame, replay: list[dict]):
+    rng = rng_for("policy_features")
+    norm = _feature_norm()
+    n_claims = pd.Series([c["policy_id"] for c in replay if not c["cat_id"]]).value_counts()
+    n = pol.policy_id.map(n_claims).fillna(0).astype(int).to_numpy()
+    lam = _expected_noncat(pol)
+    mmax = max(FEAT_NCD) * (30000 / MILEAGE_MEDIAN) ** MILEAGE_POWER * FEAT_PAY_MONTHLY * FEAT_GENDER_M / min(norm.values())
+    peak = np.where(n / lam >= mmax, mmax, n / lam)
+    log_bound = n * np.log(np.maximum(peak, 1e-300)) - lam * peak
+    ages = pol.driver_age.to_numpy()
+    k = len(pol)
+    res = {f: np.zeros(k, dtype=float) for f in ("ncd", "miles", "monthly", "male", "vage")}
+    todo = np.arange(k)
+    while len(todo):
+        bands, ncd, miles, monthly, male, vage = _draw_features_prior(rng, ages[todo])
+        m = _feature_mult(ncd, miles, monthly, male, bands, norm)
+        logl = n[todo] * np.log(m) - lam[todo] * m
+        acc = np.log(rng.random(len(todo))) < logl - log_bound[todo]
+        idx = todo[acc]
+        for f, v in (("ncd", ncd), ("miles", miles), ("monthly", monthly), ("male", male), ("vage", vage)):
+            res[f][idx] = v[acc]
+        todo = todo[~acc]
+    return pd.DataFrame({
+        "policy_id": pol.policy_id,
+        "ncd_years": res["ncd"].astype(int),
+        "annual_mileage": res["miles"].astype(int),
+        "payment_frequency": np.where(res["monthly"] > 0, "Monthly", "Annual"),
+        "vehicle_age": res["vage"].astype(int),
+        "gender": np.where(res["male"] > 0, "M", "F"),
+    })
+
+
+def _plan_premium(age, terr, vg) -> float:
+    return plan_base_rate() * PREM_AGE[band_of(age)] * PREM_TERR[terr] * PREM_VG[vg]
+
+
+def make_holdout_2026(pol: pd.DataFrame, feats: pd.DataFrame, replay: list[dict]):
+    """AY2026 holdout extract as at 31-Dec-2026: every policy in force during 2026
+    (2025-written renewals' remaining cover + new 2026 business) and its 2026 claims."""
+    norm = _feature_norm()
+    # ---- new 2026 business (current plan premium, +/- underwriting noise)
+    rng = rng_for("holdout_policies_2026")
+    n = HOLDOUT_NEW_POLICIES
+    offs = np.sort(rng.integers(0, 365, n))
+    terr = rng.choice(TERRS, size=n, p=TERR_P)
+    vg = rng.choice([1, 2, 3, 4, 5], size=n, p=VG_P)
+    cancel = rng.random(n) < 0.07
+    cancel_day = rng.integers(15, 331, n)
+    noise = rng.lognormal(0.0, 0.04, n)
+    band_u, age_u = rng.random(n), rng.random(n)
+    ages = []
+    for i in range(n):
+        b = int(np.searchsorted(np.cumsum(AGE_P_BY_TERR[terr[i]]), band_u[i]))
+        lo, hi = AGE_RANGES[b]
+        ages.append(lo + int(age_u[i] * (hi - lo + 1)))
+    bands, ncd, miles, monthly, male, vage = _draw_features_prior(rng, np.array(ages))
+    rows = []
+    first_id = int(pol.policy_id.str[1:].astype(int).max()) + 1
+    for i in range(n):
+        start = date(2026, 1, 1) + timedelta(days=int(offs[i]))
+        anniv = anniversary(start)
+        if cancel[i]:
+            end = start + timedelta(days=int(cancel_day[i]))
+            expo = (end - start).days / (anniv - start).days
+        else:
+            end, expo = anniv, 1.0
+        prem = _plan_premium(ages[i], terr[i], int(vg[i])) * noise[i] * expo
+        rows.append((f"P{first_id + i:06d}", start, end, round(expo, 6), ages[i], terr[i], int(vg[i]),
+                     round(prem, 2), "Y" if cancel[i] else "N",
+                     int(ncd[i]), int(miles[i]), "Monthly" if monthly[i] else "Annual", int(vage[i]),
+                     "M" if male[i] else "F"))
+    cols = list(pol.columns) + ["ncd_years", "annual_mileage", "payment_frequency", "vehicle_age", "gender"]
+    new = pd.DataFrame(rows, columns=cols)
+    old = pol[(pol.end_date > date(2026, 1, 1))].merge(feats, on="policy_id")
+    hp = pd.concat([old[cols], new], ignore_index=True)
+
+    # ---- claims: renewals' 2026 claims from the replayed stream, new business simulated forward
+    rng = rng_for("holdout_claims_2026")
+    recs = [c for c in replay if not c["cat_id"] and date(2026, 1, 1) <= c["loss_date"] <= HOLDOUT_CUTOFF]
+    mm = _feature_mult(new.ncd_years.to_numpy(), new.annual_mileage.to_numpy().astype(float),
+                       (new.payment_frequency == "Monthly").to_numpy(), (new.gender == "M").to_numpy(),
+                       [band_of(a) for a in new.driver_age], norm)
+    raw = []
+    mmax = 1.02
+    for r, m in zip(new.itertuples(index=False), mm):
+        days = (r.end_date - r.start_date).days
+        band = band_of(r.driver_age)
+        for line in ("OD", "TPBI"):
+            lam = FREQ[line] * FREQ_AGE[band] * FREQ_TERR[r.territory] * m * (days / 365.0) * mmax
+            for _ in range(rng.poisson(lam)):
+                ld = r.start_date + timedelta(days=int(rng.integers(0, days)))
+                if rng.random() > time_mult(ld) / mmax:
+                    continue
+                raw.append([r.policy_id, line, ld, r.vehicle_group])
+    for policy_id, line, ld, v in sorted(raw, key=lambda x: (x[2], x[0], x[1])):
+        c = _settlement(rng, line, ld, v, None)
+        c["policy_id"] = policy_id
+        recs.append(c)
+    out = []
+    for c in sorted(recs, key=lambda c: (c["loss_date"], c["policy_id"], c["line"])):
+        if c["loss_date"] > HOLDOUT_CUTOFF or c["report_date"] > HOLDOUT_CUTOFF:
+            continue
+        paid, case, st = _snapshot(c, HOLDOUT_CUTOFF)
+        inc = round(paid + case, 2)
+        out.append((c["policy_id"], c["line"], c["loss_date"], c["report_date"], paid, case, inc, st,
+                    "Y" if inc >= LARGE_THRESHOLD else "N"))
+    hc = pd.DataFrame(out, columns=["policy_id", "line", "loss_date", "report_date", "paid_to_date",
+                                    "case_reserve", "incurred", "status", "large_loss_flag"])
+    hc.insert(0, "claim_id", [f"H{i + 1:06d}" for i in range(len(hc))])
+    return hp, hc
+
+
+def main_pricing_b(pol: pd.DataFrame):
+    replay = _replay_claims(pol)
+    feats = make_policy_features(pol, replay)
+    hp, hc = make_holdout_2026(pol, feats, replay)
+    make_rating_plan().to_csv(OUT / "rating_plan.csv", index=False)
+    feats.to_csv(OUT / "policy_features.csv", index=False)
+    hp.to_csv(OUT / "holdout_policies_2026.csv", index=False)
+    hc.to_csv(OUT / "holdout_claims_2026.csv", index=False)
+    print(f"pricing B: features {len(feats):,}  holdout policies {len(hp):,}  holdout claims {len(hc):,}")
+
+
 def main():
     pol = make_policies()
     claims, pays, vals = make_claims(pol)
@@ -310,6 +624,7 @@ def main():
     make_rate_changes().to_csv(OUT / "rate_changes.csv", index=False)
     make_expense_profit().to_csv(OUT / "pricing_expense_profit_assumptions.csv", index=False)
     print(f"policies {len(pol):,}  claims {len(claims):,}  payments {len(pays):,}  valuations {len(vals):,}")
+    main_pricing_b(pol)
 
 
 if __name__ == "__main__":

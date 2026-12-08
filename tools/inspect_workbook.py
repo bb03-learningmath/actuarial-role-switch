@@ -31,7 +31,7 @@ def main(path):
                 cell = ws.cell(r, c)
                 if isinstance(cell.value, str) and cell.value.startswith("="):
                     print(f"  {cell.coordinate:<8} {cell.value}")
-                elif not big and isinstance(cell.value, (int, float)) and ws.title in ("Calcs", "Outputs", "Development", "Ultimates", "GLM", "Checks"):
+                elif not big and isinstance(cell.value, (int, float)) and ws.title in ("Calcs", "Outputs", "Development", "Ultimates", "GLM", "Checks", "Rater", "Summary"):
                     print(f"  {cell.coordinate:<8} [typed] {cell.value}")
         if big:
             print(f"  ... rows 5-{ws.max_row - 1} omitted")
