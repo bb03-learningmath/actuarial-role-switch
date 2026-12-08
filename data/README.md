@@ -61,6 +61,16 @@ Lockdown in 2020–Q1 2021 cuts claim frequency.
 | `large_loss_ldfs.csv` | reserving team's development factors to ultimate for the annual layer loss, by accident year |
 | `programme_2026.md` / `.json` | the 2026 programme: 20% QS and a per-risk XoL in two layers (QS inures to the XoL) |
 
+## Reinsurance track B extras (`data/output/reinsurance/`, built by `data/extras/reinsurance_b.py`)
+
+Own random stream `default_rng([25, 102])`; adds files only (nothing above changes).
+
+| file | content |
+|---|---|
+| `cat_event_set.csv` | stochastic catastrophe event set, 2,000 events: `event_id, peril, territory, annual_rate, event_loss`. `annual_rate` = expected occurrences a year (total 1.2); `event_loss` = loss to the whole motor portfolio, gross of the QS, 2026 money, from £0.5m to £25m. Sorted largest loss first. Events are independent Poisson processes. |
+| `reinsurer_quote_2027.md` / `.json` | Halden Re's indicative quote for the 2027 renewal: Programme X (7m xs 1m per risk + 8m xs 3m cat occurrence) and Programme Y (5m xs 3m per risk + 10m xs 6m cat aggregate), with the current programme for reference. The cat basis (QS inuring or not) is deliberately left open. |
+| `plan_2026_assumptions.csv` | 2026 plan used for the net result: gross earned premium, QS cession and commission, expense ratio, attritional loss ratio (losses other than large ≥ £450k as-if and cat), plan gross loss ratio |
+
 ## Extending the data for a new track
 Add `data/extras/<track>.py` with a `build(ctx)` function (see `reinsurance.py`). If it needs randomness, use
 `np.random.default_rng([ctx["seed"], <track number>])`. **Never** add draws to the core stream in
