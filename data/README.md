@@ -68,3 +68,31 @@ This is the claim-level extract from the claims-handling system, keyed by `claim
 
 The planted data-quality problems are documented in
 `claims-analytics/A/p1_data_quality/solutions/PLANTED_ISSUES.md`. Don't open it before you've attempted P1.
+
+### Fraud-referral add-on: claims-analytics/B (`generate_fraud_referral.py`)
+Run it after the two generators above. It reads the core tables and `claims_ops.csv` without changing them, and draws from its own random substream `[SEED, 3]`, so no existing number moves.
+
+```bash
+python data/generate_fraud_referral.py
+```
+
+**`claims_fnol.csv`**: one row per claim in `claims.csv`.
+
+| column | meaning |
+|---|---|
+| claim_id | links to `claims.csv` |
+| fnol_estimate | the handler's opening estimate (£), set on the **report date**. A noisy view of the eventual cost (rounded to £50, minimum £250). Claims that later close at nil still carry a typical estimate for their line, because nobody knew at notification. |
+
+`incurred` is only known after handling and investigation, so a fraud model must not use it. `fnol_estimate` is the version known on the report date.
+
+**`fraud_referral_assumptions.csv`**: `item, value, unit, basis`. These are the SIU's cost per referral, average saving per confirmed fraud, investigation success rate, annual capacity, extra days to settle an honest referred claim, and an honest-customer delay cost per referral (a client estimate, not validated).
+
+**`manual_referral_rules.csv`**: Harbourline's current referral rules. A claim is referred if any rule fires.
+
+| column | meaning |
+|---|---|
+| rule_id, description | `R1`–`R4`, plus `ANY` (the combined current process) |
+| field, operator, threshold | the rule, e.g. `prior_claims >= 2`. `od_fnol_estimate` means `fnol_estimate` on own-damage claims only. |
+| referrals_2019_2023, confirmed_fraud_2019_2023, hit_rate_2019_2023 | historical performance on closed, non-cat claims reported 2019–2023, as the SIU reports it from the raw claims-system extract |
+
+**About the label.** `confirmed_fraud` comes from a retrospective counter-fraud audit of **all closed claims**, not only the ones that were referred. That's why a model can be trained and tested on it. Once a model is live, new labels will only arrive for claims the SIU investigates, and claims-analytics/B problem 5 deals with that.

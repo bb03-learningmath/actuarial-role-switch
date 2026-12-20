@@ -3,6 +3,7 @@ Checker for every role track in this repo.
 
     python check.py claims A 3                 check YOUR work for claims-analytics/A problem 3
     python check.py claims A 3 --solutions     run the same checks against the model answer
+    python check.py claims B 4                 check claims-analytics/B problem 4
 
 Run from the repo root. Prints PASS/FAIL per check with a specific hint for each FAIL.
 Exit code 0 = all passed.
