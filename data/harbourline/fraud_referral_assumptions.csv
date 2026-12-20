@@ -1,0 +1,7 @@
+item,value,unit,basis
+investigation_cost_per_referral,400.0,GBP,"SIU desk review + field work where needed; blended average cost per referred claim, 2023-2025"
+avg_saving_per_confirmed_fraud,5200.0,GBP,"average claim payment avoided or reduced when the SIU confirms fraud (repudiation, reduced settlement, recoveries), net of legal costs"
+investigation_success_rate,0.85,ratio,share of genuinely fraudulent claims referred to the SIU that it goes on to confirm
+siu_capacity_referrals_per_year,120.0,count,referrals per year the SIU can investigate with current headcount (3 FTE)
+extra_days_to_settle_honest_referral,21.0,days,typical extra time to settle when an honest claim is referred and then cleared
+honest_delay_cost_per_referral,75.0,GBP,"CLIENT ESTIMATE, NOT VALIDATED: complaint handling, goodwill payments and extra hire-car days for an honest customer whose claim is referred and cleared"

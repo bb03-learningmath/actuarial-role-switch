@@ -135,3 +135,10 @@ The file also gives the simplified stand-alone reserve risk measure used by
 the capital track (99.5th percentile of reserves minus the best estimate) and,
 for context only, the client's last-return capital for all other risks
 (`scr_excl_reserve_risk`).
+
+## Other clients
+
+Two tracks use their own synthetic insurer, kept in subfolders so nothing here changes:
+
+- `data/corvane/`: Corvane Motor, the reinsurance cedant (`python data/corvane/generate.py`, output not committed).
+- `data/harbourline/`: Harbourline Motor, the claims-analytics client (CSVs committed; see its README).

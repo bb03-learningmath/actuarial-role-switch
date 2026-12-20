@@ -1,0 +1,6 @@
+rule_id,description,field,operator,threshold,referrals_2019_2023,confirmed_fraud_2019_2023,hit_rate_2019_2023
+R1,Two or more prior claims declared (last 5 years),prior_claims,>=,2,168,11,0.0655
+R2,Loss within 30 days of policy inception,days_since_inception,<=,30,359,22,0.0613
+R3,Reported more than 60 days after the loss,report_delay_days,>,60,51,2,0.0392
+R4,"Own-damage claim with FNOL estimate above GBP 12,000",od_fnol_estimate,>,12000,178,10,0.0562
+ANY,Referred if any of R1-R4 fires (current process),,,,713,41,0.0575
