@@ -6,7 +6,7 @@ Practice tracks for moving into an actuarial role. Four role tracks share one sy
 |---|---|
 | [`pricing/`](pricing/README.md) | **A: Rate indication**, 5 problems |
 | `reinsurance/` | not yet built |
-| `capital/` | not yet built |
+| [`capital/`](capital/README.md) | **A: Reserve risk**, 5 problems |
 | `claims-analytics/` | not yet built |
 
 ## Setup (Windows 11)
@@ -35,18 +35,20 @@ python data/generate.py
 
 ```bash
 python check.py pricing A 1
+python check.py capital A 1
 ```
 
-This prints PASS/FAIL per item, with a hint for each FAIL. Add `--solution` to check the model answer instead. Then type `review pricing A 1` to Claude for a manager review.
+This prints PASS/FAIL per item, with a hint for each FAIL. Add `--solution` to check the model answer instead. Then type `review pricing A 1` (or `review capital A 1`) to Claude for a manager review.
 
 ## Layout
 
 ```
 data/       shared synthetic data + generator (see data/README.md)
 pricing/    pricing track (README, REVIEW protocol, problems)
+capital/    capital track (README, REVIEW protocol, problems)
 checks/     checker code and reference calculations (reading it = reading the solutions)
 tools/      maintainer scripts: build starters/solutions, inspect a workbook
 check.py    checker entry point
 ```
 
-Maintainers: `python tools/build_pricing_A.py` rebuilds and recalculates the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files.
+Maintainers: `python tools/build_pricing_A.py` rebuilds and recalculates the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files. The same applies to `python tools/build_capital_A.py`.

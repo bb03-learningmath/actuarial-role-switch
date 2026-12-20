@@ -4,6 +4,7 @@ Checker entry point.
     python check.py pricing A 1                 # checks your starter.xlsx / starter.py in that problem folder
     python check.py pricing A 1 --solution      # checks the model solution (should be all PASS)
     python check.py pricing A 1 --xlsx path/to/other.xlsx --py path/to/other.py
+    python check.py capital A 3                 # same, capital track
 """
 import argparse
 import importlib
@@ -12,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-TRACKS = {("pricing", "A"): "checks.pricing_A"}
+TRACKS = {("pricing", "A"): "checks.pricing_A", ("capital", "A"): "checks.capital_A"}
 
 
 def main() -> int:

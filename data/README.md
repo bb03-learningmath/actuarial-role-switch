@@ -86,3 +86,31 @@ The rate level before the first listed change is the base, index 1.000.
 acquisition costs (% of premium), fixed general expense ratio, ULAE as % of
 loss, profit and contingencies, cat load, and rates-in-effect and policy-term
 lengths in months.
+
+## Capital track additions
+
+Both tables are deterministic (no random stream).
+
+### capital_balance_sheet.csv (simplified, as at 31 Dec 2025)
+`item, category, amount, note`. Categories are `asset`, `liability`, `total`
+and `own_funds`.
+
+| item | meaning |
+|---|---|
+| cash, government_bonds, corporate_bonds, premium_receivables, other_assets | assets at market value |
+| claims_provision | best estimate of outstanding claims, as booked: **paid chain ladder, ex-cat, volume-weighted all-year LDFs, tail 1.030**, undiscounted. Cat claims are fully paid at 31 Dec 2025. |
+| premium_provision | best estimate for unexpired cover (78% of UPR) |
+| risk_margin, other_liabilities | as supplied by the client |
+| own_funds | total assets − total liabilities |
+
+If a different best estimate replaced `claims_provision`, own funds would move
+pound for pound in the opposite direction.
+
+### capital_requirement_definition.csv
+`parameter, value, note`. A regulator-style capital requirement, stated
+simply: **99.5% Value at Risk over one year**. Hold enough own funds that there
+is no more than a 1-in-200 chance of running out over the next 12 months.
+The file also gives the simplified stand-alone reserve risk measure used by
+the capital track (99.5th percentile of reserves minus the best estimate) and,
+for context only, the client's last-return capital for all other risks
+(`scr_excl_reserve_risk`).

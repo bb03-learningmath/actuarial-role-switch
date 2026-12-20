@@ -4,3 +4,5 @@ __pycache__/
 ~$*.xlsx
 ~$*.xlsm
 pricing/A_rate_indication/03_ultimate_losses/triangle_incurred.xlsx
+capital/A_reserve_risk/03_bootstrap/reserve_histogram.png
+bootstrap_sims.csv

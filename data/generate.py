@@ -11,6 +11,7 @@ logic or stream name; only append new sections.
 Outputs (all CSV, written next to this file):
   core      policies.csv, claims.csv, claim_payments.csv, claim_valuations.csv
   pricing   rate_changes.csv, pricing_expense_profit_assumptions.csv
+  capital   capital_balance_sheet.csv, capital_requirement_definition.csv
 """
 from __future__ import annotations
 
@@ -300,6 +301,78 @@ def make_expense_profit() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["item", "value", "type", "basis"])
 
 
+# --------------------------------------------------------------------------
+# CAPITAL TRACK additions (deterministic: no random stream used)
+# --------------------------------------------------------------------------
+BOOKED_PAID_TAIL = 1.030   # reserving team's provisional paid tail beyond 84 months
+
+
+def booked_claims_provision(claims: pd.DataFrame, vals: pd.DataFrame) -> float:
+    """Best-estimate claims provision as booked: paid chain ladder, ex-cat,
+    volume-weighted all-year LDFs, x BOOKED_PAID_TAIL. Cat claims are fully paid."""
+    v = vals.merge(claims[["claim_id", "loss_date", "cat_event_id"]], on="claim_id")
+    v = v[v.cat_event_id == ""]
+    ay = pd.to_datetime(v.loss_date).dt.year
+    age = (pd.to_datetime(v.valuation_date).dt.year - ay + 1) * 12
+    tri = v.assign(ay=ay, age=age).pivot_table(index="ay", columns="age", values="paid_to_date", aggfunc="sum")
+    tri = tri.reindex(index=YEARS, columns=[12 * k for k in range(1, len(YEARS) + 1)])
+    ldfs = []
+    for j in range(tri.shape[1] - 1):
+        m = tri.iloc[:, j + 1].notna()
+        ldfs.append(tri.iloc[:, j + 1][m].sum() / tri.iloc[:, j][m].sum())
+    paid = ult = 0.0
+    for i, y in enumerate(YEARS):
+        k = len(YEARS) - 1 - i                      # column of the latest diagonal
+        c = tri.loc[y].iloc[k]
+        paid += c
+        ult += c * float(np.prod(ldfs[k:])) * BOOKED_PAID_TAIL
+    return ult - paid
+
+
+def make_capital_balance_sheet(pol: pd.DataFrame, claims: pd.DataFrame, vals: pd.DataFrame) -> pd.DataFrame:
+    nxt = CUTOFF + timedelta(days=1)
+    upr = sum(r.written_premium * max((r.end_date - max(r.start_date, nxt)).days, 0) / (r.end_date - r.start_date).days
+              for r in pol.itertuples(index=False))
+    assets = [
+        ("cash", 1_850_000.0, "Cash and deposits"),
+        ("government_bonds", 11_200_000.0, "UK gilts, market value"),
+        ("corporate_bonds", 7_400_000.0, "Investment-grade corporate bonds, market value"),
+        ("premium_receivables", 2_600_000.0, "Premiums due from policyholders and brokers"),
+        ("other_assets", 700_000.0, "Fixtures, prepayments, other"),
+    ]
+    liabs = [
+        ("claims_provision", round(booked_claims_provision(claims, vals), 2),
+         f"Best estimate of outstanding claims (paid chain ladder ex-cat, tail {BOOKED_PAID_TAIL:.3f}); undiscounted"),
+        ("premium_provision", round(0.78 * upr, 2), "Best estimate of claims+expenses on unexpired cover (78% of UPR)"),
+        ("risk_margin", 550_000.0, "Regulatory risk margin, per client"),
+        ("other_liabilities", 1_150_000.0, "Creditors, tax, accruals"),
+    ]
+    rows = [(k, "asset", v, n) for k, v, n in assets]
+    ta = round(sum(v for _, v, _ in assets), 2)
+    rows.append(("total_assets", "total", ta, "Sum of assets"))
+    rows += [(k, "liability", v, n) for k, v, n in liabs]
+    tl = round(sum(v for _, v, _ in liabs), 2)
+    rows.append(("total_liabilities", "total", tl, "Sum of liabilities"))
+    rows.append(("own_funds", "own_funds", round(ta - tl, 2), "Total assets - total liabilities"))
+    return pd.DataFrame(rows, columns=["item", "category", "amount", "note"])
+
+
+def make_capital_requirement_definition() -> pd.DataFrame:
+    rows = [
+        ("risk_measure", "VaR", "Value at Risk"),
+        ("confidence_level", "0.995", "99.5%, i.e. a 1-in-200 year event"),
+        ("time_horizon_years", "1", "One-year horizon"),
+        ("definition", "Capital requirement = the amount of own funds needed so that the probability of own funds "
+         "falling below zero over the next 12 months is no more than 0.5%",
+         "Regulator-style (Solvency II-like), simplified"),
+        ("reserve_risk_simplified", "99.5th percentile of the reserve distribution minus the best estimate",
+         "Stand-alone reserve risk capital; no diversification with other risks"),
+        ("scr_excl_reserve_risk", "4200000", "Client's last return: premium, cat, market, counterparty and "
+         "operational risk after diversification, excluding reserve risk (context only)"),
+    ]
+    return pd.DataFrame(rows, columns=["parameter", "value", "note"])
+
+
 def main():
     pol = make_policies()
     claims, pays, vals = make_claims(pol)
@@ -309,6 +382,8 @@ def main():
     vals.to_csv(OUT / "claim_valuations.csv", index=False)
     make_rate_changes().to_csv(OUT / "rate_changes.csv", index=False)
     make_expense_profit().to_csv(OUT / "pricing_expense_profit_assumptions.csv", index=False)
+    make_capital_balance_sheet(pol, claims, vals).to_csv(OUT / "capital_balance_sheet.csv", index=False)
+    make_capital_requirement_definition().to_csv(OUT / "capital_requirement_definition.csv", index=False)
     print(f"policies {len(pol):,}  claims {len(claims):,}  payments {len(pays):,}  valuations {len(vals):,}")
 
 

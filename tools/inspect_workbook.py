@@ -18,7 +18,7 @@ def main(path):
     print("## Named cells")
     for nm, dn in wb.defined_names.items():
         for sh, ref in dn.destinations:
-            r = ref.replace("$", "")
+            r = ref.replace("$", "").split(":")[0]
             f, v = wb[sh][r].value, wv[sh][r].value
             kind = "FORMULA" if isinstance(f, str) and f.startswith("=") else ("TYPED" if f is not None else "EMPTY")
             print(f"  {nm:<22} {sh}!{r:<6} {kind:<7} value={v!r:.40}  {f if kind == 'FORMULA' else ''}")

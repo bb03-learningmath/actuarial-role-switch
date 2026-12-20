@@ -1,0 +1,7 @@
+parameter,value,note
+risk_measure,VaR,Value at Risk
+confidence_level,0.995,"99.5%, i.e. a 1-in-200 year event"
+time_horizon_years,1,One-year horizon
+definition,Capital requirement = the amount of own funds needed so that the probability of own funds falling below zero over the next 12 months is no more than 0.5%,"Regulator-style (Solvency II-like), simplified"
+reserve_risk_simplified,99.5th percentile of the reserve distribution minus the best estimate,Stand-alone reserve risk capital; no diversification with other risks
+scr_excl_reserve_risk,4200000,"Client's last return: premium, cat, market, counterparty and operational risk after diversification, excluding reserve risk (context only)"
