@@ -1,13 +1,15 @@
 # actuarial-role-switch
 
-Practice tracks for moving into an actuarial role. Four role tracks share one synthetic motor insurer, **Larkspur Motor Insurance** (fictional):
+Practice tracks for moving into an actuarial role: four departments, each with a core (A) and an advanced (B) variant. All clients are fictional.
 
-| Track | Status |
-|---|---|
-| [`pricing/`](pricing/README.md) | **A: Rate indication**, 5 problems · **B: GLM rating plan and rate change**, 5 problems |
-| `reinsurance/` | not yet built |
-| `capital/` | not yet built |
-| `claims-analytics/` | not yet built |
+| Track | Variant A (core) | Variant B (advanced) | Client |
+|---|---|---|---|
+| [`pricing/`](pricing/README.md) | Rate indication, 5 problems | GLM rating plan and rate change, 5 problems | Larkspur Motor (`data/`) |
+| [`reinsurance/`](reinsurance/README.md) | Treaty mechanics and burning cost, 5 problems | Simulation pricing and programme design, 5 problems | Corvane Motor, a cedant (`data/corvane/`) |
+| `claims-analytics/` | not yet built | | |
+| `capital/` | not yet built | | |
+
+Reinsurance was written against its own cedant, Corvane Motor. Generate its data once with `python data/corvane/generate.py` (about 5 seconds, writes `data/corvane/output/`, not committed).
 
 ## Setup (Windows 11)
 

@@ -4,13 +4,15 @@ Checker entry point.
     python check.py pricing A 1                 # checks your starter.xlsx / starter.py in that problem folder
     python check.py pricing A 1 --solution      # checks the model solution (should be all PASS)
     python check.py pricing A 1 --xlsx path/to/other.xlsx --py path/to/other.py
+    python check.py reinsurance A 1             # reinsurance tracks use their own checker in reinsurance/<A|B>/_lib
 """
 import argparse
 import importlib
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
 
 TRACKS = {("pricing", "A"): "checks.pricing_A", ("pricing", "B"): "checks.pricing_B"}
 
@@ -25,6 +27,14 @@ def main() -> int:
     ap.add_argument("--py", help="path to a .py file to check instead of starter.py")
     a = ap.parse_args()
     key = (a.track.lower(), a.letter.upper())
+    lib = ROOT / key[0] / key[1] / "_lib" / "checker.py"
+    if key not in TRACKS and lib.exists():  # tracks with their own checker package (reinsurance)
+        sys.path.insert(0, str(lib.parents[1]))
+        checker = importlib.import_module("_lib.checker")
+        if a.n not in checker.CHECKS:
+            print(f"No problem {a.n} in {a.track} {a.letter}; choose from {sorted(checker.CHECKS)}.")
+            return 2
+        return checker.run(a.n, a.solution)
     if key not in TRACKS:
         print(f"Unknown track {a.track} {a.letter}. Available: {', '.join(' '.join(k) for k in TRACKS)}")
         return 2
