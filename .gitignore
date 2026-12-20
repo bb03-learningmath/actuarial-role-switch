@@ -10,3 +10,5 @@ career.json
 data/corvane/output/
 .ipynb_checkpoints/
 gallery.html
+capital/A_reserve_risk/03_bootstrap/reserve_histogram.png
+bootstrap_sims.csv

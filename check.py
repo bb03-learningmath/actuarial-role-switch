@@ -5,6 +5,7 @@ Checker entry point.
     python check.py pricing A 1 --solution      # checks the model solution (should be all PASS)
     python check.py pricing A 1 --xlsx path/to/other.xlsx --py path/to/other.py
     python check.py reinsurance A 1             # reinsurance tracks use their own checker in reinsurance/<A|B>/_lib
+    python check.py capital A 3                 # same, capital track
 """
 import argparse
 import importlib
@@ -14,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-TRACKS = {("pricing", "A"): "checks.pricing_A", ("pricing", "B"): "checks.pricing_B"}
+TRACKS = {("pricing", "A"): "checks.pricing_A", ("pricing", "B"): "checks.pricing_B", ("capital", "A"): "checks.capital_A"}
 
 
 def main() -> int:

@@ -1,0 +1,13 @@
+item,category,amount,note
+cash,asset,1850000.0,Cash and deposits
+government_bonds,asset,11200000.0,"UK gilts, market value"
+corporate_bonds,asset,7400000.0,"Investment-grade corporate bonds, market value"
+premium_receivables,asset,2600000.0,Premiums due from policyholders and brokers
+other_assets,asset,700000.0,"Fixtures, prepayments, other"
+total_assets,total,23750000.0,Sum of assets
+claims_provision,liability,8556294.1,"Best estimate of outstanding claims (paid chain ladder ex-cat, tail 1.030); undiscounted"
+premium_provision,liability,4496666.17,Best estimate of claims+expenses on unexpired cover (78% of UPR)
+risk_margin,liability,550000.0,"Regulatory risk margin, per client"
+other_liabilities,liability,1150000.0,"Creditors, tax, accruals"
+total_liabilities,total,14752960.27,Sum of liabilities
+own_funds,own_funds,8997039.73,Total assets - total liabilities

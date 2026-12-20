@@ -6,8 +6,8 @@ Practice tracks for moving into an actuarial role: four departments, each with a
 |---|---|---|---|
 | [`pricing/`](pricing/README.md) | Rate indication, 5 problems | GLM rating plan and rate change, 5 problems | Larkspur Motor (`data/`) |
 | [`reinsurance/`](reinsurance/README.md) | Treaty mechanics and burning cost, 5 problems | Simulation pricing and programme design, 5 problems | Corvane Motor, a cedant (`data/corvane/`) |
-| `claims-analytics/` | not yet built | | |
-| `capital/` | not yet built | | |
+| [`claims-analytics/`](claims-analytics/README.md) | Claims MI and outliers, 5 problems | Fraud referral model, 5 problems | Harbourline Motor (`data/harbourline/`) |
+| [`capital/`](capital/README.md) | Reserve risk, 5 problems | being built | Larkspur Motor (`data/`) |
 
 Reinsurance was written against its own cedant, Corvane Motor. Generate its data once with `python data/corvane/generate.py` (about 5 seconds, writes `data/corvane/output/`, not committed).
 
@@ -56,15 +56,17 @@ Other commands: `status`, `open`, `switch` (list or change rotation), `reset`. G
 
 ```bash
 python check.py pricing A 1
+python check.py capital A 1
 ```
 
-This prints PASS/FAIL per item, with a hint for each FAIL. Add `--solution` to check the model answer instead. Then type `review pricing A 1` to Claude for a manager review.
+This prints PASS/FAIL per item, with a hint for each FAIL. Add `--solution` to check the model answer instead. Then type `review pricing A 1` (or `review capital A 1`) to Claude for a manager review.
 
 ## Layout
 
 ```
 data/       shared synthetic data + generator (see data/README.md)
 pricing/    pricing track (README, REVIEW protocol, problems)
+capital/    capital track (README, REVIEW protocol, problems)
 checks/     checker code and reference calculations (reading it = reading the solutions)
 tools/      maintainer scripts: build starters/solutions, inspect a workbook
 check.py    checker entry point
@@ -72,4 +74,4 @@ play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py dra
 */game.json one per rotation: missions, cast, cards, ranks
 ```
 
-Maintainers: `python tools/build_pricing_A.py` (and `build_pricing_B.py`) rebuild and recalculate the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files.
+Maintainers: `python tools/build_pricing_A.py` (and `build_pricing_B.py`) rebuild and recalculate the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files. The same applies to `python tools/build_capital_A.py`.
