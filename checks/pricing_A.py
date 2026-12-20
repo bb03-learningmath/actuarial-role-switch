@@ -555,9 +555,7 @@ def check_p5(rep: Report, x: Path, p: Path):
                       "Treatment('35-49') and Treatment('T3') bases, relativity = exp(coef).")
 
 
-def run(n: int, solution=False, xlsx=None, py=None) -> int:
-    folder, x, p = paths(n, solution, xlsx, py)
-    rep = Report(f"pricing A / problem {n}: {FOLDERS[n]}{'  [SOLUTION]' if solution else ''}", f"review pricing A {n}")
+def _dispatch(rep: Report, n: int, folder: Path, x: Path, p: Path, solution: bool):
     if n == 1:
         check_p1(rep, x, p)
     elif n == 2:
@@ -568,4 +566,20 @@ def run(n: int, solution=False, xlsx=None, py=None) -> int:
         check_p4(rep, x, (folder / "solutions" / "memo.md") if solution else folder / "memo.md")
     elif n == 5:
         check_p5(rep, x, p)
+    else:
+        raise KeyError(n)
+
+
+def run(n: int, solution=False, xlsx=None, py=None) -> int:
+    folder, x, p = paths(n, solution, xlsx, py)
+    rep = Report(f"pricing A / problem {n}: {FOLDERS[n]}{'  [SOLUTION]' if solution else ''}", f"review pricing A {n}")
+    _dispatch(rep, n, folder, x, p, solution)
     return rep.summary()
+
+
+def collect(n: int, solution=False, xlsx=None, py=None) -> Report:
+    """Run the checks without printing; play.py reads rep.results."""
+    folder, x, p = paths(n, solution, xlsx, py)
+    rep = Report(f"pricing A / problem {n}", f"review pricing A {n}", quiet=True)
+    _dispatch(rep, n, folder, x, p, solution)
+    return rep

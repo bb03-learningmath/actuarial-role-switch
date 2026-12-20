@@ -13,38 +13,54 @@ import openpyxl
 
 
 class Report:
-    def __init__(self, title: str, review_cmd: str = ""):
+    """Prints PASS/FAIL/WARN lines and also records them (section, status, label, hint) in `results`.
+
+    play.py builds one with quiet=True and reads `results` to decide which missions are done.
+    """
+
+    def __init__(self, title: str, review_cmd: str = "", quiet: bool = False):
         self.title = title
         self.review_cmd = review_cmd
+        self.quiet = quiet
         self.n_pass = self.n_fail = self.n_warn = 0
-        print("=" * 78)
-        print(title)
-        print("=" * 78)
+        self.current_section = ""
+        self.results: list[tuple[str, str, str, str]] = []
+        self._print("=" * 78)
+        self._print(title)
+        self._print("=" * 78)
+
+    def _print(self, s: str = ""):
+        if not self.quiet:
+            print(s)
 
     def section(self, name: str):
-        print(f"\n-- {name}")
+        self.current_section = name
+        self._print(f"\n-- {name}")
 
     def check(self, ok: bool, label: str, hint: str | None = None) -> bool:
+        ok = bool(ok)
+        self.results.append((self.current_section, "PASS" if ok else "FAIL", label, hint or ""))
         if ok:
             self.n_pass += 1
-            print(f"  PASS  {label}")
+            self._print(f"  PASS  {label}")
         else:
             self.n_fail += 1
-            print(f"  FAIL  {label}")
+            self._print(f"  FAIL  {label}")
             if hint:
                 for line in hint.strip().splitlines():
-                    print(f"        hint: {line}")
+                    self._print(f"        hint: {line}")
         return ok
 
     def warn(self, label: str, hint: str | None = None):
         self.n_warn += 1
-        print(f"  WARN  {label}")
+        self.results.append((self.current_section, "WARN", label, hint or ""))
+        self._print(f"  WARN  {label}")
         if hint:
             for line in hint.strip().splitlines():
-                print(f"        note: {line}")
+                self._print(f"        note: {line}")
 
     def info(self, msg: str):
-        print(f"  ....  {msg}")
+        self._print(f"  ....  {msg}")
 
     def summary(self) -> int:
         print("\n" + "-" * 78)

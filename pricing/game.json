@@ -1,0 +1,303 @@
+{
+ "rotation": "Pricing",
+ "client": "Larkspur Motor Insurance",
+ "cast": {
+  "priya": "Priya Raman, Manager",
+  "tom": "Tom Achebe, Senior Consultant",
+  "daniel": "Daniel Reyes, Head of Pricing (Larkspur)",
+  "margaret": "Margaret Lin, CFO (Larkspur)",
+  "kenji": "Kenji Watanabe, Reserving"
+ },
+ "reviewer": "priya",
+ "ranks": [
+  "Analyst (day one)",
+  "Analyst",
+  "Senior Analyst",
+  "Consultant",
+  "Senior Consultant",
+  "Pricing lead on Larkspur"
+ ],
+ "habit_gate": 2,
+ "xp": {"first_try": 25, "unaided": 15, "card": 10},
+ "pass": {"min_rating": "Solid", "min_habits": 0.6},
+ "signed_off": "Priya signs your rotation form: Pricing stamped in your passport. Run python play.py switch to see the other rotations.",
+ "problems": [
+  {
+   "id": "A1",
+   "letter": "A",
+   "n": 1,
+   "title": "The premium base",
+   "intro": [
+    "priya: Welcome onto Larkspur. Nothing downstream works until we have a premium base we trust.",
+    "tom: Last year I found a dragged-down formula that stopped 400 rows short. This year Excel and Python tie, or nothing goes out."
+   ],
+   "missions": [
+    {
+     "id": "A1.1", "title": "Written, year by year", "from": "tom", "xp": 10,
+     "checks": ["Written premium"],
+     "ask": "Start small: calendar-year written premium for 2019 to 2025, on the Outputs sheet.",
+     "how": ["Fill WP_2019 .. WP_2025 (yellow cells on Outputs).", "Policies count in the year their start_date falls in."]
+    },
+    {
+     "id": "A1.2", "title": "Earning by the day", "from": "priya", "xp": 25,
+     "checks": ["Earned exposure"],
+     "ask": "Now the real work: earned exposure and earned premium by calendar year. Premium earns evenly per day of cover.",
+     "how": ["Fill EE_2019 .. EE_2025 and EP_2019 .. EP_2025.", "Read data/README.md on end_date before you count days.", "One formula filled across a helper block beats seven different ones."]
+    },
+    {
+     "id": "A1.3", "title": "The audit twin", "from": "tom", "xp": 20,
+     "checks": ["Python"],
+     "ask": "Same numbers in pandas, please. Fill the TODO functions in starter.py.",
+     "how": ["load_policies, earned_by_year, written_by_year, unearned_premium.", "Run python starter.py to see your totals."]
+    },
+    {
+     "id": "A1.4", "title": "To the penny", "from": "tom", "xp": 15,
+     "checks": ["Tie-outs"],
+     "ask": "Show me written = earned + unearned, and paste the pandas total next to the Excel one. Both differences should be zero.",
+     "how": ["UPR_2025, WP_Total, Tie_Diff on Checks.", "Paste the pandas EP total into PY_EP_Total; PY_Diff is a formula."]
+    },
+    {
+     "id": "BOSS-A1", "title": "BOSS: Margaret's question", "from": "margaret", "xp": 50, "boss": true,
+     "checks": ["*"],
+     "ask": "\"Daniel, what was our 2024 premium? I need it for the board pack on Thursday. M.\"  Read brief.md, answer on Outputs and say what you took 'premium' to mean.",
+     "how": ["CFO_Basis, CFO_Answer_2024 and Assumption_CFO.", "Every check in python check.py pricing A 1 has to pass."],
+     "card": {
+      "title": "What does a CFO mean by 'premium'?",
+      "text": "Margaret didn't say written or earned. Both are defensible. Which basis will you give her?",
+      "cell": "CFO_Basis",
+      "options": [
+       {"label": "Written: it's what the board pack and the accounts call premium", "match": "text:written"},
+       {"label": "Earned: it's what matches the year's claims", "match": "text:earned"}
+      ]
+     },
+     "story": [
+      "priya: It tied first time. Margaret got her number on a basis she can quote.",
+      "tom: Excel and pandas agree to the penny. Internal audit can open it."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A2",
+   "letter": "A",
+   "n": 2,
+   "title": "Current rate level",
+   "intro": [
+    "priya: Nine rate changes since 2019. Before losses meet premium, every year's premium goes to current rate level.",
+    "daniel: FYI the board signed off +2.5% from 1 Jan in November. That's in the file too."
+   ],
+   "missions": [
+    {
+     "id": "A2.1", "title": "The switch", "from": "priya", "xp": 10,
+     "checks": ["Switch and assumption::IncludeApproved"],
+     "ask": "Set the IncludeApproved switch (Y or N). We'll argue about which later; first make it exist.",
+     "how": ["IncludeApproved on Inputs: Y or N.", "Paste the rate table from data/rate_changes.csv."]
+    },
+    {
+     "id": "A2.2", "title": "Rate level index", "from": "tom", "xp": 15,
+     "checks": ["Rate level"],
+     "ask": "Cumulative rate level index after each change, and the current index. Make the switch drive it.",
+     "how": ["CurrentIndex is computed, never typed.", "Flip the switch: does the index move?"]
+    },
+    {
+     "id": "A2.3", "title": "Parallelograms", "from": "priya", "xp": 30,
+     "checks": ["Parallelogram"],
+     "ask": "Average rate level by calendar year with the parallelogram method, then on-level factors and on-level earned premium.",
+     "how": ["AvgIndex, OLF and OLEP for 2019-2025, plus OLEP_Total.", "Annual policies written evenly; changes apply to policies written on or after the date.", "Hints 2 and 3 cover the area formula."]
+    },
+    {
+     "id": "BOSS-A2", "title": "BOSS: Is +2.5% 'current'?", "from": "daniel", "xp": 50, "boss": true,
+     "checks": ["*"],
+     "ask": "Decide whether 'current rate level' includes the approved-but-not-yet-effective change, and write down why. It moves the indication by about its own size.",
+     "how": ["Assumption_Approved: your reasoning, tied to when the new rates take effect.", "Every check in python check.py pricing A 2 has to pass."],
+     "card": {
+      "title": "Approved, but not yet on any policy",
+      "text": "The +2.5% is approved from 1 Jan 2026 but no policy in the extract has it. Will 'current' include it?",
+      "cell": "IncludeApproved",
+      "options": [
+       {"label": "Include it: the new rates go live before the period we're pricing", "match": "text:y"},
+       {"label": "Leave it out: only changes already in force count", "match": "text:n"}
+      ]
+     },
+     "story": [
+      "priya: The switch really drives it. Flip it and the factors move. That's what the Appointed Actuary will try first."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A3",
+   "letter": "A",
+   "n": 3,
+   "title": "Ultimates and trend",
+   "intro": [
+    "priya: Losses next. Margaret wants to walk through trend on Friday, so expect challenge.",
+    "kenji: TPBI keeps developing past seven years, but our tail study won't be done until March."
+   ],
+   "missions": [
+    {
+     "id": "A3.1", "title": "Triangle in pandas", "from": "priya", "xp": 25,
+     "checks": ["Python"],
+     "ask": "Build the cumulative incurred triangle in pandas, ex-cat, as at 31 Dec 2025. Fill the TODOs in starter.py.",
+     "how": ["load_valuations, add_development_age, build_triangle, latest_diagonal.", "Check the row count after every merge."]
+    },
+    {
+     "id": "A3.2", "title": "Paste it in", "from": "tom", "xp": 10,
+     "checks": ["Triangle sheet"],
+     "ask": "Paste the triangle into the Triangle sheet as values. Future cells stay blank, not zero.",
+     "how": ["Triangle!B5:H11.", "Everything else in the workbook reads from here."]
+    },
+    {
+     "id": "A3.3", "title": "Link ratios", "from": "tom", "xp": 15,
+     "checks": ["Age-to-age::^ATA_"],
+     "ask": "Age-to-age factors and their averages. I want the volume-weighted ones for sure.",
+     "how": ["ATA_VW_12_24 .. ATA_VW_72_84.", "Only accident years that have both ages count."]
+    },
+    {
+     "id": "A3.4", "title": "Your selections", "from": "priya", "xp": 20,
+     "checks": ["Age-to-age"],
+     "ask": "Select LDFs and a tail. Be ready to defend each one. Is there a year you'd leave out of an average?",
+     "how": ["LDF_12_24 .. LDF_72_84, Tail and Assumption_Tail.", "Kenji: \"Use something sensible for now and flag it.\""]
+    },
+    {
+     "id": "A3.5", "title": "Ultimates", "from": "kenji", "xp": 15,
+     "checks": ["CDFs"],
+     "ask": "CDFs and chain-ladder ultimates by accident year, please.",
+     "how": ["CDF_12 .. CDF_84 and Ult_2019 .. Ult_2025.", "Link them; the trend fit reads from these."]
+    },
+    {
+     "id": "BOSS-A3", "title": "BOSS: Margaret's trend session", "from": "margaret", "xp": 60, "boss": true,
+     "checks": ["*"],
+     "ask": "Fit the exponential trend on all years and on 2021-2025, then SELECT a trend. I'll ask why your number isn't just the fitted line.",
+     "how": ["Trend_Fit_All, Trend_Fit_Recent, Trend_Selected and Rationale_Trend.", "Look at the pure premium series before you fit anything.", "Every check in python check.py pricing A 3 has to pass."],
+     "card": {
+      "title": "The tail, before the study is done",
+      "text": "Kenji's tail study lands in March. What goes in the Tail cell for now?",
+      "cell": "Tail",
+      "options": [
+       {"label": "1.000, clearly flagged as provisional", "match": "num:1:1"},
+       {"label": "A small tail (above 1.000, up to 1.03)", "match": "num:1.00001:1.03"},
+       {"label": "A larger tail (above 1.03)", "match": "num:1.03001:1.10"}
+      ]
+     },
+     "story": [
+      "margaret: So the fitted line isn't the answer. Fine. I can repeat your reason to the board.",
+      "kenji: Provisional tail, flagged. We'll true it up in March."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A4",
+   "letter": "A",
+   "n": 4,
+   "title": "The indication",
+   "intro": [
+    "daniel: Committee meets Wednesday. I need the overall indication in the papers by Tuesday 10:00.",
+    "priya: Pick an effective date and say what you've assumed. The number moves with it."
+   ],
+   "missions": [
+    {
+     "id": "A4.1", "title": "Expense block", "from": "tom", "xp": 10,
+     "checks": ["Inputs::official|expense|^(Comm|PremTax|OtherVar|FixedExp|ULAE|Profit|CatLoad|RatesInEffect|PolicyTerm) ="],
+     "ask": "Fill the expense and profit block from Daniel's CSV. Watch the units.",
+     "how": ["Comm .. PolicyTerm on Inputs, from data/pricing_expense_profit_assumptions.csv.", "Don't touch the official OLEP and ultimates."]
+    },
+    {
+     "id": "A4.2", "title": "Dates and trends", "from": "priya", "xp": 15,
+     "checks": ["Inputs"],
+     "ask": "Effective date, the Base trend and the scenario switch.",
+     "how": ["EffDate (a real Excel date), Assumption_EffDate.", "LossTrend_Base: your P3 selection or the official one; Low and High are fixed.", "Scenario: Low, Base or High."]
+    },
+    {
+     "id": "A4.3", "title": "Loss ratio method", "from": "priya", "xp": 30,
+     "checks": ["Calculation"],
+     "ask": "Projected loss ratio, permissible loss ratio and the indicated change for the current scenario.",
+     "how": ["TrendPeriod_2021 .. 2025, LossTrend_Used, ProjLR, VarExp, PermissibleLR, IndChange.", "Trend to the average accident date."]
+    },
+    {
+     "id": "A4.4", "title": "Flip it three times", "from": "margaret", "xp": 15,
+     "checks": ["Scenario summary"],
+     "ask": "Show me Low, Base and High. I want to see how much the answer depends on trend.",
+     "how": ["Flip Scenario, paste each result as values into the summary row.", "Leave it on a scenario that agrees with the summary."]
+    },
+    {
+     "id": "BOSS-A4", "title": "BOSS: The committee paper", "from": "daniel", "xp": 60, "boss": true,
+     "checks": ["*"],
+     "ask": "A short email I can paste straight into the committee paper: the number, what drives it, the key assumptions. No more than a page.",
+     "how": ["memo.md, 150-300 words, number first.", "Say the effective date you assumed.", "Every check in python check.py pricing A 4 has to pass."],
+     "card": {
+      "title": "IT said 'Q1 or Q2'",
+      "text": "The go-live date isn't fixed and Daniel won't hold the papers for it. Which effective date goes in EffDate?",
+      "cell": "EffDate",
+      "options": [
+       {"label": "1 April 2026: soonest realistic date after committee", "match": "date:2026-04-01"},
+       {"label": "1 July 2026: start of Q3, the cautious reading of 'Q2'", "match": "date:2026-07-01"},
+       {"label": "Another 2026 date, with a reason", "match": "date:other"}
+      ]
+     },
+     "story": [
+      "daniel: Number first, date stated, three scenarios. That goes in as written.",
+      "priya: 'Indicate', not 'recommend'. Good."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A5",
+   "letter": "A",
+   "n": 5,
+   "title": "GLM vs one-way",
+   "intro": [
+    "priya: Committee approved. Daniel has a follow-up: would a GLM change the picture for young drivers and the city?",
+    "daniel: Use recent experience. The old years aren't representative."
+   ],
+   "missions": [
+    {
+     "id": "A5.1", "title": "Choose the window", "from": "daniel", "xp": 10,
+     "checks": ["Experience period"],
+     "ask": "Pick the experience period and give a one-line reason.",
+     "how": ["YearFrom, YearTo and Assumption_Period on Inputs.", "Use the same years in starter.py."]
+    },
+    {
+     "id": "A5.2", "title": "Poisson in pandas", "from": "priya", "xp": 30,
+     "checks": ["Python"],
+     "ask": "Model data, one-way relativities and a Poisson GLM with a log-exposure offset in statsmodels.",
+     "how": ["build_model_data, one_way_relativities, fit_poisson_glm, glm_relativities.", "Exposure earned to 31 Dec 2025; cat claims out.", "Hint 1 has a statsmodels primer."]
+    },
+    {
+     "id": "A5.3", "title": "One-ways in Excel", "from": "tom", "xp": 20,
+     "checks": ["One-way"],
+     "ask": "One-way frequency relativities in Excel, base levels 35-49 and T3.",
+     "how": ["OW_AGE_* and OW_TERR_* cells.", "SUMIFS on the policy year range you chose."]
+    },
+    {
+     "id": "A5.4", "title": "Side by side", "from": "priya", "xp": 15,
+     "checks": ["GLM relativities"],
+     "ask": "Paste the GLM relativities next to the one-ways.",
+     "how": ["GLM_AGE_* and GLM_TERR_* cells, values from Python."]
+    },
+    {
+     "id": "BOSS-A5", "title": "BOSS: Three sentences", "from": "daniel", "xp": 60, "boss": true,
+     "checks": ["*"],
+     "ask": "Exactly three sentences for the pricing committee on why the two differ. They are not statisticians.",
+     "how": ["Explanation cell: mechanism, then the so-what.", "Every check in python check.py pricing A 5 has to pass."],
+     "card": {
+      "title": "'Use recent experience'",
+      "text": "How far back is 'recent' for ten parameters on one book?",
+      "cell": "YearFrom",
+      "options": [
+       {"label": "The last three policy years", "match": "num:2023:2023"},
+       {"label": "Five years, from 2021", "match": "num:2021:2021"},
+       {"label": "Something else, with a reason", "match": "num:other"}
+      ]
+     },
+     "story": [
+      "daniel: Three sentences my committee can follow. I'll take that to the new head of analytics.",
+      "priya: That's the rotation. Run python play.py review and I'll do your sign-off."
+     ]
+    }
+   ]
+  }
+ ]
+}

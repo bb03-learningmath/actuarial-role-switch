@@ -5,3 +5,4 @@
 - Excel is Microsoft 365 on Windows 11, so give Windows paths and shortcuts.
 - `data/`: only ever ADD outputs to `data/generate.py` (one RNG stream per table). Never change existing outputs, because every track's answers depend on them.
 - The checker reads cached values (`openpyxl`, `data_only=True`). If values are missing, the learner needs to save in Excel.
+- `play.py` is the game layer over the checker. Missions in `<track>/game.json` match checker **section names** (prefix, optional `::label regex`), so renaming a `rep.section(...)` or check label can break a mission: run a full playthrough on solutions after changing either. Mission text, cards and story lines must not reveal numbers from `solutions/`. See `GAME_DESIGN.md`.

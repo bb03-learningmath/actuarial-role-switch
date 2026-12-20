@@ -1,0 +1,58 @@
+# Game design
+
+`python play.py` turns the role tracks into one placement at Larkspur Motor Insurance. It borrows its
+mechanics from `actuarial-excel-trio` (missions, bosses, decision cards, habits, a review gate, an office
+page) and adapts them to this repo, where the tracks are different roles rather than a ladder.
+
+## Shape
+
+| Trio | Here |
+|---|---|
+| Course 0–3, unlocked in order | **Rotations**: Pricing, Claims analytics, Reinsurance, Capital. Switch freely (`play.py switch`); the order isn't a ladder |
+| Ranks per course | Ranks per rotation (`game.json` → `ranks`), one promotion per boss |
+| Career rank | **Career title** from passport stamps: New joiner → Specialist → … → Generalist actuary |
+| `work.xlsx` copied from the starter | You work in `starter.xlsx` / `starter.py` / `memo.md` as before; `redo` restores them from git |
+| Course `check.py` with item results | The existing checker, run quietly: `Report` records `(section, status, label, hint)` |
+| Sam's review | Priya's review by Claude (`pricing/REVIEW.md`); `play.py rate N ready/edits/notyet` records its Status |
+| Inspections (new data on a finished model) | Not yet. They need variant data from a **new** generator script with its own seed (see CLAUDE.md) |
+
+## Missions
+
+A mission is a list of check specs matched against the checker's results:
+
+- `"Written premium"`: every check in sections whose name starts with this (case-insensitive).
+- `"Inputs::^(Comm|PremTax) ="`: only checks in that section whose label matches the regex.
+- `"*"`: everything (bosses use this).
+
+A mission is done when it matches at least one check and none of them FAIL, and the workbook opened
+cleanly. Missions are paid in any order; the one shown is the first not done. WARNs never block a mission.
+
+## Bosses, cards, habits
+
+- The boss is done when every check passes, the decision card is answered and the workbook agrees with
+  the card (`text:`, `num:lo:hi`, `date:YYYY-MM-DD`, or `other`). Cards follow the trio's rule: every option
+  is defensible.
+- **First try**: the boss passes on the first check after it was shown. Clearing the last mission and the
+  boss in the same run counts.
+- **Habits** (from the checker): *stated* = every check whose label mentions "assumption" or "rationale"
+  passes; *linked* = no "typed numbers" WARN; *no flags* = no other WARN. Promotion needs `habit_gate` (2).
+
+## XP
+
+Missions 10–30, bosses 50–60, +25 first try, +15 no hints, +10 for making the call on the card.
+Redo clears pay nothing but count in the next review.
+
+## Review (sign-off)
+
+Per problem: 2 first try, 1 no hints, 1 per habit (6), plus Priya's Status if recorded (ready 2, edits 1,
+not yet 0, out of 2). Fraction → Exceptional 85%+, Strong 65%+, Solid 43%+, else Developing. Pass bar in
+`game.json` → `pass`. Below it, a development plan names the two weakest problems.
+
+## Adding a rotation
+
+1. Build the track and its checker as usual (`checks/<track>_<letter>.py` with `collect(n)` returning a quiet
+   `Report`, like `checks/pricing_A.collect`).
+2. Add it to `ROTATIONS` in `play.py` (`tracks: {letter: (folder, module)}`).
+3. Write `<track>/game.json` (copy `pricing/game.json`): cast, ranks, and missions whose specs match the
+   checker's section names. Run every problem's solution through `play.py` in a scratch clone to confirm
+   each mission can complete.

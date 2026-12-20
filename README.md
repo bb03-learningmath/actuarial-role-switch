@@ -31,6 +31,24 @@ The data is already in `data/`. To rebuild it (same numbers every time):
 python data/generate.py
 ```
 
+## Playing it as a game
+
+```bash
+python play.py
+```
+
+`play.py` turns the tracks into one placement at Larkspur. Each track is a **rotation** (Pricing, Claims analytics, Reinsurance, Capital), each problem is split into short **missions** that end in a **boss** (the brief's real deliverable), and you earn XP and ranks as you go. It runs the same checker as `check.py`, so nothing about the work changes: you still build in `starter.xlsx` / `starter.py` / `memo.md`.
+
+- **Missions** are checker sections in bite-sized order, each an email from someone on the engagement. Run `python play.py` after every save; it pays XP for anything newly passing and tells you what's next.
+- **Bosses** need every check to pass, plus a **decision card** for the brief's deliberate ambiguity (`python play.py card`). Every option is defensible; the only wrong move is a workbook that disagrees with your call.
+- **Promotion** after a boss needs 2 of 3 habits, read from the checker: *stated it* (assumption cells written), *linked* (no typed numbers in answer cells), *no flags* (no judgement warnings).
+- **Bonuses:** +25 XP if the boss passes on the first check after you've seen it, +15 if you didn't use `python play.py hint` on that problem.
+- **Reviews still come from Claude.** After a boss, say `review pricing A <n>`, then record Priya's Status: `python play.py rate <n> ready|edits|notyet`.
+- **Sign-off.** When every boss is down, `python play.py review` scores the rotation. Solid or better with habits at 60%+ stamps your passport; below that you get a development plan and `python play.py redo <n>` restarts the weakest problem (your old files are kept as `*_attempt1.*`).
+- **Office.** `python play.py office` opens `office.html`: rotation map, mission track, inbox, badges and your desk.
+
+Other commands: `status`, `open`, `switch` (list or change rotation), `reset`. Game state is in `career.json` and `pricing/progress.json`, ignored by git. Design notes: [`GAME_DESIGN.md`](GAME_DESIGN.md).
+
 ## Checking your work
 
 ```bash
@@ -47,6 +65,8 @@ pricing/    pricing track (README, REVIEW protocol, problems)
 checks/     checker code and reference calculations (reading it = reading the solutions)
 tools/      maintainer scripts: build starters/solutions, inspect a workbook
 check.py    checker entry point
+play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py draws office.html
+*/game.json one per rotation: missions, cast, cards, ranks
 ```
 
 Maintainers: `python tools/build_pricing_A.py` rebuilds and recalculates the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files.
