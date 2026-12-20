@@ -48,7 +48,7 @@ python play.py
 - **Reviews still come from Claude.** After a boss, say `review <track> <A|B> <n>` (e.g. `review claims B 3`), then record the reviewer's Status: `python play.py rate <n> ready|edits|notyet`.
 - **Sign-off.** When every boss is down, `python play.py review` scores the rotation. Solid or better with habits at 60%+ stamps your passport; below that you get a development plan and `python play.py redo <n>` restarts the weakest problem (your old files are kept as `*_attempt1.*`).
 - **Office.** `python play.py office` opens `office.html`: the building, your floor plan, missions, inbox, staff ID, stickers, passport and the latest comic strip. `gallery.html` keeps every strip.
-- **Demos:** [`media/demo_pricing.mp4`](media/demo_pricing.mp4) and [`media/demo_reinsurance.mp4`](media/demo_reinsurance.mp4), 20 seconds each (recorded before Claims and Capital joined).
+- **Demos:** [`media/demo_pricing.mp4`](media/demo_pricing.mp4) and [`media/demo_reinsurance.mp4`](media/demo_reinsurance.mp4), 20 seconds each: the first floor from a fresh start, and Reinsurance after Pricing and Claims are done.
 
 Other commands: `status`, `open`, `switch` (list departments or move to an open one), `reset`. Game state is in `career.json` and `<department>/progress.json`, ignored by git. Design notes: [`GAME_DESIGN.md`](GAME_DESIGN.md).
 
