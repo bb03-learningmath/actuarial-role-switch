@@ -12,3 +12,8 @@ data/corvane/output/
 gallery.html
 capital/A_reserve_risk/03_bootstrap/reserve_histogram.png
 bootstrap_sims.csv
+premium_sims.csv
+cat_sims.csv
+joint_sims.csv
+capital/B_internal_model/01_premium_risk/premium_losses.png
+capital/B_internal_model/02_cat_risk/cat_ep_curve.png

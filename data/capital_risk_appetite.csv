@@ -1,0 +1,4 @@
+metric,statement,limit,early_warning_trigger,direction,status,rag_rule
+solvency_ratio_after_1in10,The solvency ratio should remain above 150% after a 1-in-10 year event over the plan year.,1.5,1.7,min,Board-approved Nov-2025,Green: on the safe side of the trigger. Amber: between trigger and limit. Red: limit breached (board notification).
+solvency_ratio_current,Solvency ratio (own funds / SCR) at the valuation date.,1.3,1.5,min,Board-approved Nov-2025,Green: on the safe side of the trigger. Amber: between trigger and limit. Red: limit breached (board notification).
+cat_1in200_pct_own_funds,"1-in-200 annual catastrophe loss in excess of the expected annual cat loss, as % of own funds.",0.15,0.12,max,Board-approved Nov-2025,Green: on the safe side of the trigger. Amber: between trigger and limit. Red: limit breached (board notification).

@@ -14,6 +14,8 @@ Outputs (all CSV, written next to this file):
   pricing B rating_plan.csv, policy_features.csv,
             holdout_policies_2026.csv, holdout_claims_2026.csv
   capital   capital_balance_sheet.csv, capital_requirement_definition.csv
+  capital B capital_business_plan_2026.csv, capital_cat_event_set.csv,
+            capital_correlation_proposal.csv, capital_risk_appetite.csv
 """
 from __future__ import annotations
 
@@ -687,6 +689,120 @@ def make_capital_requirement_definition() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["parameter", "value", "note"])
 
 
+# --------------------------------------------------------------------------
+# CAPITAL TRACK B additions: internal model inputs.
+# Plan, correlations and appetite are deterministic; the cat event set uses
+# its own stream "cat_event_set". Nothing above this line is touched.
+# --------------------------------------------------------------------------
+PLAN_RATE_CHANGE = 0.025          # approved, live 1-Jan-2026 (see RATE_CHANGES)
+PLAN_VOLUME_GROWTH = 0.04
+PLAN_LINE_SHARE = {"OD": 0.45, "TPBI": 0.55}
+PLAN_FREQ = {"OD": 0.090, "TPBI": 0.022}           # attritional claims per policy-year
+PLAN_SEV = {"OD": 5_200.0, "TPBI": 38_000.0}       # attritional mean severity, 2026 money
+PLAN_SEV_CV = {"OD": 0.9, "TPBI": 0.7}
+PLAN_INVEST_ASSETS = ("cash", "government_bonds", "corporate_bonds")
+CAT_AAL_TARGET = 394_000.0
+
+
+def make_business_plan(pol: pd.DataFrame, bs: pd.DataFrame) -> pd.DataFrame:
+    wp25 = float(pol.loc[pd.to_datetime(pol.start_date).dt.year == 2025, "written_premium"].sum())
+    n25 = POLICIES_PER_YEAR[2025]
+    policies = round(n25 * (1 + PLAN_VOLUME_GROWTH))
+    gwp = wp25 * (1 + PLAN_RATE_CHANGE) * (1 + PLAN_VOLUME_GROWTH)
+    amt = dict(zip(bs["item"], bs["amount"]))
+    invest = sum(amt[k] for k in PLAN_INVEST_ASSETS)
+    rows = [
+        ("policies", "ALL", policies, "plan", "Annual policies written in 2026 (2025 count + 4% growth)"),
+    ]
+    for ln in ("OD", "TPBI"):
+        g = round(gwp * PLAN_LINE_SHARE[ln], 2)
+        lr = policies * PLAN_FREQ[ln] * PLAN_SEV[ln] / g
+        rows += [("gross_written_premium", ln, g, "plan", "2026 written premium (2025 + approved 2.5% rate + growth)"),
+                 ("expected_attritional_loss_ratio", ln, round(lr, 6), "plan",
+                  "Attritional claims / GWP; equals policies x frequency x mean severity / GWP")]
+    rows += [
+        ("expected_large_loss_ratio", "TPBI", None, "plan", "filled below: large_frequency x capped Pareto mean / GWP"),
+        ("expense_ratio", "ALL", 0.28, "plan", "Commission, tax, acquisition, general expenses and ULAE, % of GWP"),
+        ("cat_load", "ALL", 0.03, "plan", "Catastrophe allowance in the premium, % of GWP (pricing assumption)"),
+        ("investment_return", "ALL", 0.02, "plan", "Expected return on cash and bonds, 2026"),
+        ("investment_income", "ALL", round(0.02 * invest, 2), "plan", "investment_return x (cash + government + corporate bonds)"),
+        ("claim_frequency", "OD", PLAN_FREQ["OD"], "model", "Attritional claims per policy-year"),
+        ("claim_frequency", "TPBI", PLAN_FREQ["TPBI"], "model", "Attritional claims per policy-year"),
+        ("mean_severity", "OD", PLAN_SEV["OD"], "model", "Attritional mean claim cost, 2026 money"),
+        ("mean_severity", "TPBI", PLAN_SEV["TPBI"], "model", "Attritional mean claim cost, 2026 money"),
+        ("severity_cv", "OD", PLAN_SEV_CV["OD"], "model", "Lognormal severity, coefficient of variation"),
+        ("severity_cv", "TPBI", PLAN_SEV_CV["TPBI"], "model", "Lognormal severity, coefficient of variation"),
+        ("frequency_param_cv", "ALL", 0.04, "model", "Parameter uncertainty: frequency multiplier ~ Gamma(mean 1, this CV), one draw per year, both lines"),
+        ("inflation_param_sd", "ALL", 0.03, "model", "Parameter uncertainty: severity multiplier ~ Lognormal(mean 1, this SD), one draw per year, both lines"),
+        ("large_threshold", "TPBI", 250_000.0, "model", "Large-loss threshold (as in claims.csv)"),
+        ("large_frequency", "TPBI", 0.35, "model", "Large claims per year ~ Poisson(this)"),
+        ("large_pareto_alpha", "TPBI", 2.2, "model", "Large severity ~ Pareto(threshold, alpha), single-parameter"),
+        ("large_cap", "TPBI", 1_250_000.0, "model", "Per-claim cap applied to modelled large losses (largest credible claim for this book)"),
+        ("other_risks_capital", "ALL", 400_000.0, "model", "Market, counterparty and operational risk capital (standard-formula estimate), not modelled internally"),
+    ]
+    df = pd.DataFrame(rows, columns=["item", "line", "value", "type", "note"])
+    p = dict(zip(df["item"] + "|" + df["line"], df["value"]))
+    xm, a, c = p["large_threshold|TPBI"], p["large_pareto_alpha|TPBI"], p["large_cap|TPBI"]
+    sev = xm + xm / (a - 1) * (1 - (xm / c) ** (a - 1))
+    df.loc[df.item == "expected_large_loss_ratio", "value"] = round(
+        p["large_frequency|TPBI"] * sev / p["gross_written_premium|TPBI"], 6)
+    return df
+
+
+CAT_PERILS = [
+    # code, peril, events, territories, base rate, base mean loss
+    ("FL", "flood", 14, "T4;T5", 0.020, 140_000.0),
+    ("HL", "hail", 12, "T2;T3", 0.035, 70_000.0),
+    ("WS", "windstorm", 14, "T1;T2;T3;T4;T5", 0.030, 60_000.0),
+    ("FZ", "freeze", 8, "T3;T4;T5", 0.030, 35_000.0),
+]
+
+
+def make_cat_event_set() -> pd.DataFrame:
+    rng = rng_for("cat_event_set")
+    rows = []
+    for code, peril, k, terr, rate0, m0 in CAT_PERILS:
+        u = rng.random(k)
+        mean = m0 * (1 - u) ** (-1 / 1.9)
+        rate = rate0 * rng.lognormal(0.0, 0.5, k) * (m0 / mean) ** 0.9
+        cv = rng.uniform(0.5, 0.9, k)
+        mx = rng.uniform(2.0, 3.5, k)
+        for i in range(k):
+            rows.append([f"{code}{i + 1:02d}", peril, terr, rate[i], mean[i], cv[i], mx[i]])
+    df = pd.DataFrame(rows, columns=["event_id", "peril", "territories", "annual_rate", "mean_loss", "cv", "mxf"])
+    df["annual_rate"] *= CAT_AAL_TARGET / float((df.annual_rate * df.mean_loss).sum())
+    df["mean_loss"] = df.mean_loss.round(-2)
+    df["sd_loss"] = (df.mean_loss * df.cv).round(-2)
+    df["max_loss"] = (df.mean_loss * df.mxf).round(-3)
+    df["annual_rate"] = df.annual_rate.round(6)
+    return df[["event_id", "peril", "territories", "annual_rate", "mean_loss", "sd_loss", "max_loss"]]
+
+
+def make_correlation_proposal() -> pd.DataFrame:
+    src = "Consultant proposal Feb-2026: expert judgement, benchmarked to standard-formula non-life correlations"
+    rows = [
+        ("reserve", "premium", 0.50, "Same claims environment: inflation, court awards and claims handling hit old and new claims together", src),
+        ("reserve", "cat", 0.25, "Severe-weather years strain claims handling and can coincide with reserve strengthening", src),
+        ("premium", "cat", 0.25, "Bad weather raises attritional frequency (icy roads, poor visibility) as well as causing cat events", src),
+    ]
+    return pd.DataFrame(rows, columns=["risk_1", "risk_2", "correlation", "rationale", "source"])
+
+
+def make_risk_appetite() -> pd.DataFrame:
+    rows = [
+        ("solvency_ratio_after_1in10", "The solvency ratio should remain above 150% after a 1-in-10 year event over the plan year.",
+         1.50, 1.70, "min", "Board-approved Nov-2025"),
+        ("solvency_ratio_current", "Solvency ratio (own funds / SCR) at the valuation date.",
+         1.30, 1.50, "min", "Board-approved Nov-2025"),
+        ("cat_1in200_pct_own_funds", "1-in-200 annual catastrophe loss in excess of the expected annual cat loss, as % of own funds.",
+         0.15, 0.12, "max", "Board-approved Nov-2025"),
+    ]
+    df = pd.DataFrame(rows, columns=["metric", "statement", "limit", "early_warning_trigger", "direction", "status"])
+    df["rag_rule"] = ("Green: on the safe side of the trigger. Amber: between trigger and limit. "
+                      "Red: limit breached (board notification).")
+    return df
+
+
 def main():
     pol = make_policies()
     claims, pays, vals = make_claims(pol)
@@ -698,6 +814,11 @@ def main():
     make_expense_profit().to_csv(OUT / "pricing_expense_profit_assumptions.csv", index=False)
     make_capital_balance_sheet(pol, claims, vals).to_csv(OUT / "capital_balance_sheet.csv", index=False)
     make_capital_requirement_definition().to_csv(OUT / "capital_requirement_definition.csv", index=False)
+    bs = make_capital_balance_sheet(pol, claims, vals)
+    make_business_plan(pol, bs).to_csv(OUT / "capital_business_plan_2026.csv", index=False)
+    make_cat_event_set().to_csv(OUT / "capital_cat_event_set.csv", index=False)
+    make_correlation_proposal().to_csv(OUT / "capital_correlation_proposal.csv", index=False)
+    make_risk_appetite().to_csv(OUT / "capital_risk_appetite.csv", index=False)
     print(f"policies {len(pol):,}  claims {len(claims):,}  payments {len(pays):,}  valuations {len(vals):,}")
     main_pricing_b(pol)
 

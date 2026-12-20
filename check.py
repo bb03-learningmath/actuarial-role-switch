@@ -6,6 +6,7 @@ Checker entry point.
     python check.py pricing A 1 --xlsx path/to/other.xlsx --py path/to/other.py
     python check.py reinsurance A 1             # reinsurance tracks use their own checker in reinsurance/<A|B>/_lib
     python check.py capital A 3                 # capital track
+    python check.py capital B 3
     python check.py claims B 2                  # claims analytics: each problem folder has its own checks.py
 """
 import argparse
@@ -16,7 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-TRACKS = {("pricing", "A"): "checks.pricing_A", ("pricing", "B"): "checks.pricing_B", ("capital", "A"): "checks.capital_A"}
+TRACKS = {("pricing", "A"): "checks.pricing_A", ("pricing", "B"): "checks.pricing_B",
+          ("capital", "A"): "checks.capital_A", ("capital", "B"): "checks.capital_B"}
 
 
 def main() -> int:

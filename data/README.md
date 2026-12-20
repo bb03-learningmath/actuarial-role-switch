@@ -136,6 +136,36 @@ the capital track (99.5th percentile of reserves minus the best estimate) and,
 for context only, the client's last-return capital for all other risks
 (`scr_excl_reserve_risk`).
 
+## Capital track B additions
+
+`capital_cat_event_set.csv` comes from its own random stream (`cat_event_set`). The other three are deterministic.
+
+### capital_business_plan_2026.csv
+`item, line, value, type, note`, long format. Look values up by (item, line).
+- **type = plan:** the client's 2026 plan.
+  - `policies`, plus `gross_written_premium` by line (2025 written premium × 1.025 approved rate × 1.04 growth).
+  - `expected_attritional_loss_ratio` by line (= policies × frequency × mean severity / GWP) and `expected_large_loss_ratio`.
+  - `expense_ratio` (all expenses incl. ULAE, % GWP), `cat_load` (3% of GWP, the pricing assumption), and `investment_return` / `investment_income` (2% on cash and bonds).
+- **type = model:** the agreed premium risk parameters.
+  - Attritional: `claim_frequency`, `mean_severity` and `severity_cv` by line (lognormal).
+  - Parameter uncertainty, one draw per year for both lines: `frequency_param_cv` (gamma multiplier, mean 1) and `inflation_param_sd` (lognormal multiplier, mean 1).
+  - Large TPBI: `large_threshold`, `large_frequency` (Poisson), `large_pareto_alpha` (single-parameter Pareto above the threshold) and `large_cap` (per claim).
+  - `other_risks_capital`: market, counterparty and operational capital. These risks are not modelled internally.
+
+### capital_cat_event_set.csv
+One row per modelled event: `event_id, peril, territories, annual_rate, mean_loss, sd_loss, max_loss`.
+- Each event occurs Poisson(`annual_rate`) times a year.
+- Its loss per occurrence lies in [0, `max_loss`] with the given mean and SD. Track B uses a scaled beta.
+- AAL = Σ rate × mean ≈ 3.2% of 2026 GWP.
+
+### capital_correlation_proposal.csv
+`risk_1, risk_2, correlation, rationale, source`: the proposed correlations between reserve, premium and cat risk (expert judgement).
+
+### capital_risk_appetite.csv
+`metric, statement, limit, early_warning_trigger, direction, status, rag_rule`.
+- `direction = min`: the metric must stay above the limit. `direction = max`: it must stay below.
+- Red = limit breached; Amber = between the trigger and the limit; Green otherwise.
+
 ## Other clients
 
 Two tracks use their own synthetic insurer, kept in subfolders so nothing here changes:

@@ -1,0 +1,4 @@
+risk_1,risk_2,correlation,rationale,source
+reserve,premium,0.5,"Same claims environment: inflation, court awards and claims handling hit old and new claims together","Consultant proposal Feb-2026: expert judgement, benchmarked to standard-formula non-life correlations"
+reserve,cat,0.25,Severe-weather years strain claims handling and can coincide with reserve strengthening,"Consultant proposal Feb-2026: expert judgement, benchmarked to standard-formula non-life correlations"
+premium,cat,0.25,"Bad weather raises attritional frequency (icy roads, poor visibility) as well as causing cat events","Consultant proposal Feb-2026: expert judgement, benchmarked to standard-formula non-life correlations"

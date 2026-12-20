@@ -7,7 +7,7 @@ Practice tracks for moving into an actuarial role: four departments, each with a
 | [`pricing/`](pricing/README.md) | Rate indication, 5 problems | GLM rating plan and rate change, 5 problems | Larkspur Motor (`data/`) |
 | [`reinsurance/`](reinsurance/README.md) | Treaty mechanics and burning cost, 5 problems | Simulation pricing and programme design, 5 problems | Corvane Motor, a cedant (`data/corvane/`) |
 | [`claims-analytics/`](claims-analytics/README.md) | Claims MI and outliers, 5 problems | Fraud referral model, 5 problems | Harbourline Motor (`data/harbourline/`) |
-| [`capital/`](capital/README.md) | Reserve risk, 5 problems | being built | Larkspur Motor (`data/`) |
+| [`capital/`](capital/README.md) | Reserve risk, 5 problems | Internal model and stress testing, 5 problems + CRO role-play | Larkspur Motor (`data/`) |
 
 Reinsurance was written against its own cedant, Corvane Motor. Generate its data once with `python data/corvane/generate.py` (about 5 seconds, writes `data/corvane/output/`, not committed).
 
@@ -61,7 +61,7 @@ python check.py reinsurance A 3
 python check.py capital A 1
 ```
 
-This prints PASS/FAIL per item, with a hint for each FAIL. Add `--solution` to check the model answer instead. Then type `review pricing A 1` (or `review capital A 1`) to Claude for a manager review.
+This prints PASS/FAIL per item, with a hint for each FAIL. Add `--solution` to check the model answer instead. Then type `review pricing A 1` (or `review capital A 1`, `review capital B 1`) to Claude for a manager review. Capital B ends with `role-play capital B 5`.
 
 ## Layout
 
@@ -78,4 +78,4 @@ play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py dra
 */game.json one per department: missions, cast, cards, ranks
 ```
 
-Maintainers: `python tools/build_pricing_A.py` (and `build_pricing_B.py`) rebuild and recalculate the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files. The same applies to `python tools/build_capital_A.py`.
+Maintainers: `python tools/build_pricing_A.py` rebuilds and recalculates the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files. The same applies to `python tools/build_capital_A.py` and `python tools/build_capital_B.py`.

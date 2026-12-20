@@ -1,0 +1,24 @@
+item,line,value,type,note
+policies,ALL,5928.0,plan,Annual policies written in 2026 (2025 count + 4% growth)
+gross_written_premium,OD,5546767.2,plan,2026 written premium (2025 + approved 2.5% rate + growth)
+expected_attritional_loss_ratio,OD,0.500166,plan,Attritional claims / GWP; equals policies x frequency x mean severity / GWP
+gross_written_premium,TPBI,6779382.13,plan,2026 written premium (2025 + approved 2.5% rate + growth)
+expected_attritional_loss_ratio,TPBI,0.731012,plan,Attritional claims / GWP; equals policies x frequency x mean severity / GWP
+expected_large_loss_ratio,TPBI,0.022103,plan,filled below: large_frequency x capped Pareto mean / GWP
+expense_ratio,ALL,0.28,plan,"Commission, tax, acquisition, general expenses and ULAE, % of GWP"
+cat_load,ALL,0.03,plan,"Catastrophe allowance in the premium, % of GWP (pricing assumption)"
+investment_return,ALL,0.02,plan,"Expected return on cash and bonds, 2026"
+investment_income,ALL,409000.0,plan,investment_return x (cash + government + corporate bonds)
+claim_frequency,OD,0.09,model,Attritional claims per policy-year
+claim_frequency,TPBI,0.022,model,Attritional claims per policy-year
+mean_severity,OD,5200.0,model,"Attritional mean claim cost, 2026 money"
+mean_severity,TPBI,38000.0,model,"Attritional mean claim cost, 2026 money"
+severity_cv,OD,0.9,model,"Lognormal severity, coefficient of variation"
+severity_cv,TPBI,0.7,model,"Lognormal severity, coefficient of variation"
+frequency_param_cv,ALL,0.04,model,"Parameter uncertainty: frequency multiplier ~ Gamma(mean 1, this CV), one draw per year, both lines"
+inflation_param_sd,ALL,0.03,model,"Parameter uncertainty: severity multiplier ~ Lognormal(mean 1, this SD), one draw per year, both lines"
+large_threshold,TPBI,250000.0,model,Large-loss threshold (as in claims.csv)
+large_frequency,TPBI,0.35,model,Large claims per year ~ Poisson(this)
+large_pareto_alpha,TPBI,2.2,model,"Large severity ~ Pareto(threshold, alpha), single-parameter"
+large_cap,TPBI,1250000.0,model,Per-claim cap applied to modelled large losses (largest credible claim for this book)
+other_risks_capital,ALL,400000.0,model,"Market, counterparty and operational risk capital (standard-formula estimate), not modelled internally"
