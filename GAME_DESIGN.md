@@ -1,8 +1,8 @@
 # Game design
 
-`python play.py` turns the role tracks into one placement: an office building with one floor per department. Pricing
-works on Larkspur Motor Insurance; Reinsurance works for a cedant, Corvane Motor. Claims analytics and Capital are drawn as
-floors under construction until their tracks exist. It borrows its
+`python play.py` turns the role tracks into one placement: an office building with one floor per department.
+Pricing and Capital work on Larkspur Motor Insurance, Claims analytics on Harbourline Motor, and Reinsurance for a
+cedant, Corvane Motor. A variant that isn't written yet (Capital B) is drawn as a room under construction. It borrows its
 mechanics from `actuarial-excel-trio` (missions, bosses, decision cards, habits, a review gate, an office
 page) and adapts them to this repo, where the tracks are different roles rather than a ladder.
 
@@ -10,13 +10,13 @@ page) and adapts them to this repo, where the tracks are different roles rather 
 
 | Trio | Here |
 |---|---|
-| Course 0–3, unlocked in order | **Rotations**: Pricing, Claims analytics, Reinsurance, Capital. Switch freely (`play.py switch`); the order isn't a ladder |
+| Course 0–3, unlocked in order | **Departments**, worked from the ground floor up: Pricing → Claims analytics → Reinsurance → Capital. A department's Core (A) opens when the previous department's Core is signed off, so Advanced variants never block the next floor. `play.py switch` moves between open floors |
 | One course per level | Each department has **Core (A)** and **Advanced (B)**. A is open; B opens when A's review passes; passing the last variant stamps the passport |
 | Ranks per course | Ranks per rotation (`game.json` → `ranks`), one promotion per boss |
 | Career rank | **Career title** from passport stamps: New joiner → Specialist → … → Generalist actuary |
 | `work.xlsx` copied from the starter | You work in `starter.xlsx` / `starter.py` / `memo.md` as before; `redo` restores them from git |
-| Course `check.py` with item results | The existing checker, run quietly: `Report` records `(section, status, label, hint)`. Reinsurance's `_lib/checker.py` has its own `Report`; `play.py` swaps in a recording subclass |
-| Sam's review | Priya's review by Claude (`pricing/REVIEW.md`); `play.py rate N ready/edits/notyet` records its Status |
+| Course `check.py` with item results | The existing checker, run quietly: `Report` records `(section, status, label, hint)`. Reinsurance's `_lib/checker.py` and Claims' per-problem `checks.py` (with `shared/checklib.py`) have their own `Report`; `play.py` swaps in a recording subclass |
+| Sam's review | The department's reviewer, by Claude (`review <track> <A|B> <n>`); `play.py rate N ready/edits/notyet` records its Status |
 | Inspections (new data on a finished model) | Not yet. They need variant data from a **new** generator script with its own seed (see CLAUDE.md) |
 
 ## Missions
@@ -65,12 +65,24 @@ Strip lines come from `game.json` (`intro`, the boss `scene`/`story`), so they m
 `media/demo_pricing.mp4` and `media/demo_reinsurance.mp4` (20 s each) replay real `play.py` output and
 office snapshots from a scripted playthrough on the model answers in a scratch clone.
 
+## Why this order
+
+Pricing introduces the chain ladder and GLMs. Claims B's logistic regression is a GLM, and Claims A is the gentlest
+track, so it follows. Reinsurance B is the first numpy simulation, which Capital's bootstrap then needs. Capital ends on
+a board note, so it works as the capstone.
+
+## A variant that isn't written yet
+
+Give it `"building": true` in `game.json` → `variants` (or just no problems). It shows as a hatched room, never
+opens, and the passport stamp waits for it. When the track lands, add its problems and drop the flag.
+
 ## Adding a rotation
 
 1. Build the track and its checker as usual (`checks/<track>_<letter>.py` with `collect(n)` returning a quiet
    `Report`, like `checks/pricing_A.collect`).
 2. Add it to `ROTATIONS` in `play.py` (`tracks: {letter: (folder, module)}`; module `None` means a
-   `<track>/<letter>/_lib/checker.py` like Reinsurance's).
+   `<track>/<letter>/_lib/checker.py` like Reinsurance's, and `"claims"` a `checks.py` per problem folder).
+   Its place in `ROTATIONS` is its place in the unlocking order.
 3. Write `<track>/game.json` (copy `pricing/game.json`): `variants`, cast (with `looks` for the portraits), ranks, and problems with `letter`, whose missions whose specs match the
    checker's section names. Run every problem's solution through `play.py` in a scratch clone to confirm
    each mission can complete.

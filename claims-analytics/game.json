@@ -1,0 +1,1032 @@
+{
+ "rotation": "Claims analytics",
+ "client": "Harbourline Motor",
+ "variants": {
+  "A": {
+   "title": "Claims MI and outliers",
+   "level": "Core",
+   "client": "Harbourline Motor"
+  },
+  "B": {
+   "title": "Fraud referral model",
+   "level": "Advanced",
+   "client": "Harbourline Motor"
+  }
+ },
+ "cast": {
+  "priya": "Priya Raman, Engagement Manager",
+  "sam": "Sam Whitlock, Analytics Manager",
+  "daniel": "Daniel Okafor, Claims Director (Harbourline)",
+  "tom": "Tom Ferris, SIU Manager (Harbourline)",
+  "ruth": "Ruth Achterberg, Head of Compliance (Harbourline)"
+ },
+ "looks": {
+  "priya": [
+   "#a8714f",
+   "#1b1b1b",
+   "#7a3e8e",
+   "long",
+   [
+    "glasses"
+   ]
+  ],
+  "sam": [
+   "#8d5a3b",
+   "#151515",
+   "#2a7f62",
+   "crop",
+   []
+  ],
+  "daniel": [
+   "#5e3b26",
+   "#101010",
+   "#1f4e79",
+   "bald",
+   [
+    "beard"
+   ]
+  ],
+  "tom": [
+   "#f0c8a8",
+   "#a0522d",
+   "#6b6b2f",
+   "side",
+   []
+  ],
+  "ruth": [
+   "#f3d2bb",
+   "#5a3a22",
+   "#8e3b46",
+   "bun",
+   [
+    "glasses"
+   ]
+  ]
+ },
+ "reviewer": "sam",
+ "ranks": [
+  "Analyst (day one)",
+  "Analyst",
+  "Analyst II",
+  "Senior Analyst",
+  "Senior Analyst II",
+  "Consultant",
+  "Consultant II",
+  "Senior Consultant",
+  "Assistant Manager",
+  "Manager-designate",
+  "Claims analytics lead on Harbourline"
+ ],
+ "habit_gate": 2,
+ "xp": {
+  "first_try": 25,
+  "unaided": 15,
+  "card": 10
+ },
+ "pass": {
+  "min_rating": "Solid",
+  "min_habits": 0.6
+ },
+ "signed_off": {
+  "A": "Sam signs off the core rotation: Claims Advanced (fraud referral model) is now open.",
+  "B": "Sam signs your rotation form: Claims analytics stamped in your passport. Run python play.py switch."
+ },
+ "problems": [
+  {
+   "id": "A1",
+   "letter": "A",
+   "n": 1,
+   "title": "Data quality audit",
+   "intro": [
+    "priya: Harbourline's claims extract landed overnight. Before we build anything, we find out what's wrong with it.",
+    "sam: Every check is a function, tested on the raw file. If it isn't reproducible, it didn't happen."
+   ],
+   "missions": [
+    {
+     "id": "A1.1",
+     "title": "Duplicates and orphans",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Check functions::duplicate|orphan"
+     ],
+     "ask": "Flag exact duplicates, conflicting duplicates and rows with no matching core claim.",
+     "how": [
+      "exact_duplicates, conflicting_duplicates, orphan_rows in starter.py.",
+      "Each returns the rows it flags."
+     ]
+    },
+    {
+     "id": "A1.2",
+     "title": "What's missing",
+     "from": "sam",
+     "xp": 15,
+     "checks": [
+      "Check functions::missing"
+     ],
+     "ask": "Missing handler, missing channel, and own-damage claims with no garage.",
+     "how": [
+      "missing_handler, missing_channel, missing_garage_od.",
+      "Blank strings count as missing too."
+     ]
+    },
+    {
+     "id": "A1.3",
+     "title": "Dates, counts and codes",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Check functions::settle|prior|nonstandard"
+     ],
+     "ask": "Settlements before the loss or after the valuation date, settled-but-open, impossible prior counts, messy codes.",
+     "how": [
+      "settlement_before_loss, settlement_after_valuation, settled_but_open, invalid_prior_claims, nonstandard_codes."
+     ]
+    },
+    {
+     "id": "A1.4",
+     "title": "Tidy the codes",
+     "from": "sam",
+     "xp": 10,
+     "checks": [
+      "Standardisers"
+     ],
+     "ask": "Map the messy channel labels and garage codes onto one standard each.",
+     "how": [
+      "standardise_channel and standardise_garage.",
+      "Garage codes are 'G' + 3 digits."
+     ]
+    },
+    {
+     "id": "A1.5",
+     "title": "The issues log",
+     "from": "priya",
+     "xp": 25,
+     "checks": [
+      "Issues log workbook::exists|sheet 'Issues'|columns|issue key|rows / claims"
+     ],
+     "ask": "One row per issue in issues_log.xlsx: rows affected, claims affected.",
+     "how": [
+      "Issues sheet: issue / rows_affected / claims_affected.",
+      "The counts come from your functions, not by hand."
+     ]
+    },
+    {
+     "id": "BOSS-A1",
+     "title": "BOSS: What's a 'dollar impact'?",
+     "from": "priya",
+     "xp": 50,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"One thing I haven't pinned down is what 'dollar impact' means. Use your judgement, but tell me what basis you used and why. I'll be asked.\"",
+     "how": [
+      "A £ impact column in the Issues sheet, and the Assumptions sheet.",
+      "Every check in python check.py claims A 1 has to pass."
+     ],
+     "story": [
+      "priya: Every issue counted, priced on a basis I can defend. That's the meeting sorted.",
+      "sam: And the functions run on the raw file, so we can do it again next month."
+     ],
+     "card": {
+      "title": "A £ impact on which amounts?",
+      "text": "Priya didn't say paid or incurred. Which one prices each issue?",
+      "options": [
+       {
+        "label": "Incurred: what the claims will cost, including reserves",
+        "match": "label:ties to core amounts: incurred"
+       },
+       {
+        "label": "Paid: only cash that has actually gone out",
+        "match": "label:ties to core amounts: paid"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A2",
+   "letter": "A",
+   "n": 2,
+   "title": "Frequency and severity",
+   "intro": [
+    "daniel: Tuesday is the reinsurance and pricing session. I need what claims cost, by segment.",
+    "priya: The cleaned tables are in the shared folder. Everyone starts from the same numbers now."
+   ],
+   "missions": [
+    {
+     "id": "A2.1",
+     "title": "pandas by segment",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "pandas"
+     ],
+     "ask": "freq_sev_by() for age band, territory and vehicle group, on both cost bases, plus totals().",
+     "how": [
+      "Frequency = claims / earned exposure from the exposure table.",
+      "Channel has no exposure: leave its frequency blank."
+     ]
+    },
+    {
+     "id": "A2.2",
+     "title": "The pivots",
+     "from": "priya",
+     "xp": 25,
+     "checks": [
+      "Excel::workbook|sev_basis|age_band|territory|vehicle_group"
+     ],
+     "ask": "Counts, severity and frequency by segment from PivotTables, switched by sev_basis.",
+     "how": [
+      "sev_basis on Answers, then segment tables that follow it.",
+      "SUMIFS or GETPIVOTDATA, not typed numbers."
+     ]
+    },
+    {
+     "id": "A2.3",
+     "title": "Tie it out",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Excel::channel|totals|tie-out|pandas totals"
+     ],
+     "ask": "Channel severity, totals, and Excel tied to pandas with zero differences.",
+     "how": [
+      "Paste the pandas totals and make the difference cells formulas."
+     ]
+    },
+    {
+     "id": "BOSS-A2",
+     "title": "BOSS: Which cost?",
+     "from": "daniel",
+     "xp": 50,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"For 'what they cost', give me the average cost per claim. You'll know better than me which cost figure to use. Just make sure Pricing uses the same one.\"",
+     "how": [
+      "sev_basis and the assumption on Answers.",
+      "Every check in python check.py claims A 2 has to pass."
+     ],
+     "story": [
+      "daniel: One cost basis, written down, and Pricing has the same table. Good.",
+      "priya: And it ties to pandas to the pound, so nobody argues on Tuesday."
+     ],
+     "card": {
+      "title": "Average cost on which basis?",
+      "text": "Daniel wants 'average cost per claim'. Paid or incurred?",
+      "options": [
+       {
+        "label": "Incurred: open claims count at their full estimate",
+        "match": "label:^sev_basis = 'incurred'"
+       },
+       {
+        "label": "Paid: cash out the door only",
+        "match": "label:^sev_basis = 'paid'"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A3",
+   "letter": "A",
+   "n": 3,
+   "title": "Unusual claims",
+   "intro": [
+    "daniel: Friday's claims committee wants a list of claims that look odd, on cost or on time to settle.",
+    "priya: Two textbook rules, IQR and z-score. The thinking is in whether one threshold is fair to both lines."
+   ],
+   "missions": [
+    {
+     "id": "A3.1",
+     "title": "Rules on toy data",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Rules on toy data"
+     ],
+     "ask": "iqr_bounds, iqr_flags and zscore_flags, tested on a tiny example first.",
+     "how": [
+      "Sample standard deviation for z.",
+      "NaN is never an outlier."
+     ]
+    },
+    {
+     "id": "A3.2",
+     "title": "Rules on the claims",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Rules on the claims data"
+     ],
+     "ask": "prepare() the log scales, then flag_outliers both per line and globally.",
+     "how": [
+      "log_incurred and log_settle.",
+      "BY_LINE in starter.py chooses the basis."
+     ]
+    },
+    {
+     "id": "A3.3",
+     "title": "The flagged list",
+     "from": "priya",
+     "xp": 20,
+     "checks": [
+      "Excel::workbook|threshold_basis|n_|Flagged sheet"
+     ],
+     "ask": "Counts per rule and the flagged list in the workbook.",
+     "how": [
+      "threshold_basis on Answers; the counts follow it."
+     ]
+    },
+    {
+     "id": "A3.4",
+     "title": "Judge every row",
+     "from": "daniel",
+     "xp": 25,
+     "checks": [
+      "Excel::judg|reason|Answers judgement",
+      "Judgement sense-checks"
+     ],
+     "ask": "Explained, concern or data issue, with a reason on every row, and your top concern.",
+     "how": [
+      "Use the three labels.",
+      "Cat claims are usually explained; patterns by garage or handler are not."
+     ]
+    },
+    {
+     "id": "BOSS-A3",
+     "title": "BOSS: Fair to both lines?",
+     "from": "daniel",
+     "xp": 55,
+     "boss": true,
+     "scene": "office",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Whatever you use has to be fair to both own damage and injury. They're very different animals.\"",
+     "how": [
+      "threshold_basis, BY_LINE, and your judgements.",
+      "Every check in python check.py claims A 3 has to pass."
+     ],
+     "story": [
+      "daniel: The committee can read the rule and the reasons. Nothing black-box.",
+      "sam: Every flagged claim has a judgement and a reason. That's the hard part done."
+     ],
+     "card": {
+      "title": "One threshold or two?",
+      "text": "Own damage and injury claims sit on very different scales. How do you set the thresholds?",
+      "options": [
+       {
+        "label": "Per line: separate thresholds for OD and TPBI",
+        "match": "label:^threshold_basis = 'per-line'"
+       },
+       {
+        "label": "Global: one threshold for the whole book",
+        "match": "label:^threshold_basis = 'global'"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A4",
+   "letter": "A",
+   "n": 4,
+   "title": "Claims lifecycle",
+   "intro": [
+    "priya: Daniel's ops review wants one chart on how long claims take, and who's slow.",
+    "daniel: Being wrong about a named handler is worse than being late. Be fair."
+   ],
+   "missions": [
+    {
+     "id": "A4.1",
+     "title": "Lifecycle tables",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "pandas::lifecycle_by"
+     ],
+     "ask": "lifecycle_by() for handlers and garages: medians, reopen rates and a reliability flag.",
+     "how": [
+      "Median, not mean, for settlement days.",
+      "reliable = enough claims to rank."
+     ]
+    },
+    {
+     "id": "A4.2",
+     "title": "League tables",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "pandas::rank"
+     ],
+     "ask": "Rank handlers and garages, only where the volume is enough.",
+     "how": [
+      "rank_handlers and rank_garages."
+     ]
+    },
+    {
+     "id": "A4.3",
+     "title": "One story chart",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "Chart"
+     ],
+     "ask": "One chart whose title states the finding.",
+     "how": [
+      "lifecycle_chart.png from Python, or an Excel chart."
+     ]
+    },
+    {
+     "id": "A4.4",
+     "title": "The answers",
+     "from": "daniel",
+     "xp": 20,
+     "checks": [
+      "Excel::workbook|settle_basis|median|reopen|slowest|highest"
+     ],
+     "ask": "Medians by line, reopen rates, the slowest handler and the garage with most reopens.",
+     "how": [
+      "Named cells on Answers.",
+      "MEDIAN(IF(...)) for conditional medians."
+     ]
+    },
+    {
+     "id": "BOSS-A4",
+     "title": "BOSS: How many before we name names?",
+     "from": "daniel",
+     "xp": 55,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Some handlers have very few claims. How many before we're willing to put someone in a league table in front of their boss? And how do open claims count?\"",
+     "how": [
+      "min_volume and settle_basis on Answers.",
+      "Every check in python check.py claims A 4 has to pass."
+     ],
+     "story": [
+      "daniel: A league table I can show without starting a grievance.",
+      "priya: And the chart title says the finding, so the slide writes itself."
+     ],
+     "card": {
+      "title": "Minimum claims to be ranked",
+      "text": "Too low and one bad month names someone; too high and nobody is ranked.",
+      "options": [
+       {
+        "label": "A low bar: fewer than 50 claims",
+        "match": "label:^min_volume = ([1-9]|[1-4]\\d)(\\.0+)?$"
+       },
+       {
+        "label": "A higher bar: 50 claims or more",
+        "match": "label:^min_volume = ([5-9]\\d|[1-9]\\d{2,})(\\.\\d+)?$"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A5",
+   "letter": "A",
+   "n": 5,
+   "title": "Monthly MI pack",
+   "intro": [
+    "daniel: Every month I get a 40-tab spreadsheet and a 25-slide deck, and neither tells me what to do.",
+    "priya: A one-page dashboard that rolls forward with one click, and a brief with three actions."
+   ],
+   "missions": [
+    {
+     "id": "A5.1",
+     "title": "The KPIs",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Dashboard::workbook|sel_month|month_basis|kpi_"
+     ],
+     "ask": "Claims, cost, frequency, large losses, settlement and fraud for the selected month.",
+     "how": [
+      "COUNTIFS / SUMIFS on the month column that month_basis picks."
+     ]
+    },
+    {
+     "id": "A5.2",
+     "title": "Trend and one click",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Dashboard::trend|formulas|chart|print"
+     ],
+     "ask": "Twelve-month trends, all formulas, a chart, and one printed page.",
+     "how": [
+      "Change sel_month and everything moves.",
+      "Page Layout > Fit to 1 page."
+     ]
+    },
+    {
+     "id": "A5.3",
+     "title": "Three actions",
+     "from": "daniel",
+     "xp": 20,
+     "checks": [
+      "Director brief::exists|length|numbered|quantified"
+     ],
+     "ask": "director_brief.md: three numbered actions, each with a number.",
+     "how": [
+      "Under the word limit.",
+      "An action, not an observation."
+     ]
+    },
+    {
+     "id": "BOSS-A5",
+     "title": "BOSS: Whose month?",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "scene": "office",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"'This month's claims' is what I'll ask for. Make sure I'm looking at the right thing.\"",
+     "how": [
+      "month_basis on the dashboard, stated in the brief.",
+      "Every check in python check.py claims A 5 has to pass."
+     ],
+     "story": [
+      "daniel: One page, three actions. I'll actually read this one.",
+      "sam: And next month is one click. That's the bit that lasts after we roll off."
+     ],
+     "card": {
+      "title": "'This month's claims' means...",
+      "text": "Claims reported in the month, or claims with an accident in the month?",
+      "options": [
+       {
+        "label": "Reporting month: what landed on the team's desk",
+        "match": "label:^month_basis = 'reporting'"
+       },
+       {
+        "label": "Accident month: when the loss happened",
+        "match": "label:^month_basis = 'accident'"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B1",
+   "letter": "B",
+   "n": 1,
+   "title": "Features and population",
+   "intro": [
+    "daniel: Our SIU is drowning in referrals from four blunt rules. Can a model do better?",
+    "sam: First the features, and only ones we'd know on the day the claim is reported."
+   ],
+   "missions": [
+    {
+     "id": "B1.1",
+     "title": "Who is in the model",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Modelling population"
+     ],
+     "ask": "The modelling population, with and without catastrophe claims.",
+     "how": [
+      "Settled claims only.",
+      "INCLUDE_CAT in starter.py switches cat claims."
+     ]
+    },
+    {
+     "id": "B1.2",
+     "title": "FNOL-time features",
+     "from": "sam",
+     "xp": 30,
+     "checks": [
+      "Features"
+     ],
+     "ask": "Report delay, tenure, prior claims, the estimate, channel and garage features.",
+     "how": [
+      "Nothing that's only known after an investigation.",
+      "Garage history from the training period only."
+     ]
+    },
+    {
+     "id": "B1.3",
+     "title": "The column decisions",
+     "from": "ruth",
+     "xp": 25,
+     "checks": [
+      "Excel::workbook|decision|dropdown|exclusion|leakage|handler|fairness|Target|FNOL"
+     ],
+     "ask": "A decision for every column: used, excluded for leakage, excluded for fairness, or target.",
+     "how": [
+      "Every exclusion has a reason.",
+      "Age and territory are protected or proxies."
+     ]
+    },
+    {
+     "id": "B1.4",
+     "title": "The headline numbers",
+     "from": "priya",
+     "xp": 20,
+     "checks": [
+      "Excel::population|n_|fraud_rate|garage_leak"
+     ],
+     "ask": "Rows, frauds and fraud rates, and a note on how the garage feature could leak.",
+     "how": [
+      "Named cells on the Excel sheet."
+     ]
+    },
+    {
+     "id": "BOSS-B1",
+     "title": "BOSS: Do cat claims belong?",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"None of the hail or flood claims has ever been confirmed as fraud, and they go through a separate surge process. Do they belong in the model or not? Your call.\"",
+     "how": [
+      "population_basis and INCLUDE_CAT, with a reason.",
+      "Every check in python check.py claims B 1 has to pass."
+     ],
+     "story": [
+      "sam: No leakage, no protected columns, and every decision has a reason.",
+      "daniel: And I can tell the board why the hail claims are in or out."
+     ],
+     "card": {
+      "title": "Catastrophe claims in the population?",
+      "text": "Cat claims are never confirmed fraud and follow a separate process.",
+      "options": [
+       {
+        "label": "Exclude them: a different process, nothing to learn",
+        "match": "label:^population_basis = 'exclude cat'"
+       },
+       {
+        "label": "Include them, with a cat flag",
+        "match": "label:^population_basis = 'include cat'"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "letter": "B",
+   "n": 2,
+   "title": "Baseline model",
+   "intro": [
+    "priya: Use the house feature table from here on, so we're all quoting the same numbers.",
+    "daniel: I want to see the confusion matrix. Whatever that is."
+   ],
+   "missions": [
+    {
+     "id": "B2.1",
+     "title": "Metrics by hand",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Metrics on toy data"
+     ],
+     "ask": "Confusion counts, precision, recall, accuracy and AUC on a toy example.",
+     "how": [
+      "Precision is 0, not an error, when nothing is flagged."
+     ]
+    },
+    {
+     "id": "B2.2",
+     "title": "Out-of-time model",
+     "from": "sam",
+     "xp": 30,
+     "checks": [
+      "Split and model"
+     ],
+     "ask": "Train on earlier claims, test on later ones, with a scaled logistic regression.",
+     "how": [
+      "A Pipeline: StandardScaler then LogisticRegression.",
+      "Split by date, not at random."
+     ]
+    },
+    {
+     "id": "B2.3",
+     "title": "At the default 0.5",
+     "from": "priya",
+     "xp": 20,
+     "checks": [
+      "Excel::workbook|n_|auc|_50|accuracy_all"
+     ],
+     "ask": "The matrix at 0.5, and what 'accuracy' would be if you flagged nothing.",
+     "how": [
+      "tp_50 .. tn_50 and the honest accuracy."
+     ]
+    },
+    {
+     "id": "BOSS-B2",
+     "title": "BOSS: A matrix at which threshold?",
+     "from": "daniel",
+     "xp": 55,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Show me the confusion matrix.\" A matrix only exists at a threshold: show 0.5, and one you'd defend.",
+     "how": [
+      "cm_threshold and its matrix, why_accuracy, threshold_reason.",
+      "Every check in python check.py claims B 2 has to pass."
+     ],
+     "story": [
+      "daniel: So 'very accurate' was flagging nobody. I'm glad someone said it.",
+      "sam: A baseline we can beat, measured out of time. Good."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "letter": "B",
+   "n": 3,
+   "title": "Gradient boosting",
+   "intro": [
+    "sam: Nice baseline. Now try gradient boosting on the same features and split, and tell me honestly whether it's better.",
+    "daniel: Better means: if the SIU only looks at the top 10%, how much fraud is in there?"
+   ],
+   "missions": [
+    {
+     "id": "B3.1",
+     "title": "Lift by hand",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Lift table on toy data"
+     ],
+     "ask": "A decile lift table and top-decile capture on a small example.",
+     "how": [
+      "Sort by score, cut into ten equal groups."
+     ]
+    },
+    {
+     "id": "B3.2",
+     "title": "The boosted model",
+     "from": "sam",
+     "xp": 30,
+     "checks": [
+      "Gradient boosting::GradientBoosting|AUC"
+     ],
+     "ask": "GradientBoostingClassifier with the brief's settings, scored out of time.",
+     "how": [
+      "Same split as B2.",
+      "random_state as the brief says."
+     ]
+    },
+    {
+     "id": "B3.3",
+     "title": "What drives it",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Gradient boosting::IMPORTANCE|importance"
+     ],
+     "ask": "A feature importance table and chart.",
+     "how": [
+      "IMPORTANCE_METHOD in starter.py.",
+      "importance_chart.png next to starter.py."
+     ]
+    },
+    {
+     "id": "B3.4",
+     "title": "Side by side",
+     "from": "priya",
+     "xp": 20,
+     "checks": [
+      "Excel::workbook|Lift_|auc_|top_decile|lift_d1"
+     ],
+     "ask": "Both models' AUC, lift and capture in one workbook.",
+     "how": [
+      "Lift_LR, Lift_GBM and Importance sheets."
+     ]
+    },
+    {
+     "id": "BOSS-B3",
+     "title": "BOSS: Which importance?",
+     "from": "sam",
+     "xp": 60,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"'Which features drive it' has two standard answers. Pick one, use it consistently, and tell me what the top feature is really measuring.\"",
+     "how": [
+      "IMPORTANCE_METHOD, top_feature, garage_comment, recommended_model.",
+      "Every check in python check.py claims B 3 has to pass."
+     ],
+     "story": [
+      "sam: Honest comparison, and you spotted what the top feature is really about.",
+      "daniel: Top-decile capture I can explain to Tom in one sentence."
+     ],
+     "card": {
+      "title": "Feature importance: which kind?",
+      "text": "Built-in importance comes from training; permutation importance from shuffling a feature on the test set.",
+      "options": [
+       {
+        "label": "Permutation: how much test AUC drops",
+        "match": "label:^IMPORTANCE_METHOD = 'permutation'"
+       },
+       {
+        "label": "Built-in: how much the trees used it",
+        "match": "label:^IMPORTANCE_METHOD = 'builtin'"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "letter": "B",
+   "n": 4,
+   "title": "Threshold and payback",
+   "intro": [
+    "tom: Three people in my team. What does your model mean for us, in referrals a week and money?",
+    "priya: A calculator Tom drives himself: model, threshold, and the current rules next to it."
+   ],
+   "missions": [
+    {
+     "id": "B4.1",
+     "title": "Inputs and the rules",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Inputs",
+      "Data sheet"
+     ],
+     "ask": "Model choice and threshold as inputs, and the client's manual rules rebuilt per claim.",
+     "how": [
+      "The score column follows model_choice.",
+      "Four rules: rebuild them exactly."
+     ]
+    },
+    {
+     "id": "B4.2",
+     "title": "The model's numbers",
+     "from": "tom",
+     "xp": 25,
+     "checks": [
+      "Calculator outputs::^model_"
+     ],
+     "ask": "Referrals, frauds caught, investigation cost, savings and net, at your threshold.",
+     "how": [
+      "Costs from fraud_referral_assumptions.csv.",
+      "Per year as well as for the test period."
+     ]
+    },
+    {
+     "id": "B4.3",
+     "title": "Against the rules",
+     "from": "tom",
+     "xp": 20,
+     "checks": [
+      "Calculator outputs::^manual_|breakeven"
+     ],
+     "ask": "The same figures for the current manual rules, and the break-even hit rate.",
+     "how": [
+      "Break-even: the hit rate at which a referral pays for itself."
+     ]
+    },
+    {
+     "id": "B4.4",
+     "title": "The sweep",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Threshold sweep"
+     ],
+     "ask": "Referrals and net savings across a range of thresholds.",
+     "how": [
+      "A Data Table, or formulas across a row."
+     ]
+    },
+    {
+     "id": "BOSS-B4",
+     "title": "BOSS: Does the delay cost count?",
+     "from": "tom",
+     "xp": 60,
+     "boss": true,
+     "scene": "office",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"There's an 'honest customer delay cost' in the file. Daniel's team estimated it, I don't accept it, and Finance never validated it. Does it belong in net savings?\"",
+     "how": [
+      "include_delay_cost switch, recommended_threshold, threshold_reason, capacity_comment.",
+      "Every check in python check.py claims B 4 has to pass."
+     ],
+     "story": [
+      "tom: A threshold my team can actually work, and it pays. I can sell that.",
+      "priya: And the switch shows what changes if Tom's right about the delay cost."
+     ],
+     "card": {
+      "title": "The honest-customer delay cost",
+      "text": "An unvalidated cost per honest claim referred. In net savings by default, or not?",
+      "options": [
+       {
+        "label": "Yes: include it, the prudent view",
+        "match": "label:^include_delay_cost = 'Yes'"
+       },
+       {
+        "label": "No: leave it out until Finance validates it",
+        "match": "label:^include_delay_cost = 'No'"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "letter": "B",
+   "n": 5,
+   "title": "Recommendation memo",
+   "intro": [
+    "priya: One memo for the steering group, then a rehearsal. Compliance will be in the room.",
+    "ruth: I'll ask how a referral decision is explained, and whether any group is treated unfairly."
+   ],
+   "missions": [
+    {
+     "id": "B5.1",
+     "title": "Shape",
+     "from": "sam",
+     "xp": 15,
+     "checks": [
+      "Shape"
+     ],
+     "ask": "All five sections, written, under the word limit.",
+     "how": [
+      "recommendation, numbers, monitoring, fairness, decision."
+     ]
+    },
+    {
+     "id": "B5.2",
+     "title": "The case",
+     "from": "priya",
+     "xp": 25,
+     "checks": [
+      "Content::who decides|current rules|quantified|capacity"
+     ],
+     "ask": "Who decides on a referral, the comparison with today's rules, the numbers, and SIU capacity.",
+     "how": [
+      "A hit rate and £ figures from your P4 calculator."
+     ]
+    },
+    {
+     "id": "B5.3",
+     "title": "Fair and watched",
+     "from": "ruth",
+     "xp": 25,
+     "checks": [
+      "Content::monitoring|fairness|explainab"
+     ],
+     "ask": "Monitoring with a trigger, fairness, the garage effect, and what a referral comes with.",
+     "how": [
+      "Labels only come from referred claims: say how you handle that."
+     ]
+    },
+    {
+     "id": "BOSS-B5",
+     "title": "BOSS: The steering group",
+     "from": "priya",
+     "xp": 70,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Daniel keeps saying 'let the model refer them'. Does a high score go straight to the SIU, or rank claims for a triage handler who decides? Choose, and say so.\"",
+     "how": [
+      "memo.md, tied to your P4 calculator.",
+      "Every check in python check.py claims B 5 has to pass. Then say 'role-play claims B 5'."
+     ],
+     "story": [
+      "ruth: A person decides, the customer gets a reason, and you'll watch it. I can work with that.",
+      "daniel: And the numbers are the ones Tom already believes."
+     ]
+    }
+   ]
+  }
+ ]
+}

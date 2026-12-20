@@ -458,7 +458,7 @@ HEADER_LOGO = ('<svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="tru
 
 
 # ------------------------------------------------------------------ the building: one floor per department
-FLOOR_ORDER = ["capital", "reinsurance", "pricing", "claims"]  # top floor first
+FLOOR_ORDER = ["capital", "reinsurance", "claims", "pricing"]  # top floor first: you start on the ground floor and work up
 
 
 def _clip(t, n):
@@ -467,7 +467,7 @@ def _clip(t, n):
 
 def building(rotations, career, games, here):
     """A cross-section of the office building: one floor per department, a Core and an Advanced room on each."""
-    from play import active_variant, letters, unlocked
+    from play import active_variant, being_built, department_open, letters, previous_department, unlocked
     W, fh, top = 860, 74, 64
     rots = sorted(rotations, key=lambda r: FLOOR_ORDER.index(r["key"]) if r["key"] in FLOOR_ORDER else 9)
     H = top + fh * len(rots) + 46
@@ -491,8 +491,9 @@ def building(rotations, career, games, here):
             out.append(f'<line x1="40" y1="{y}" x2="{W - 40}" y2="{y}" stroke="#5d6877" stroke-width="3"/>')
         built_ = r["key"] in games
         stamped = r["key"] in career["stamps"]
-        name_col = "#1b7a4a" if stamped else "#1f4e79" if r["key"] == here else "#1c2430" if built_ else "#8d99a6"
-        mark = "✓ " if stamped else "▶ " if r["key"] == here else ""
+        name_col = ("#1b7a4a" if stamped else "#1f4e79" if r["key"] == here
+                    else "#1c2430" if built_ and department_open(r) else "#8d99a6")
+        mark = "✓ " if stamped else "▶ " if r["key"] == here else "" if not built_ or department_open(r) else "🔒 "
         out.append(f'<text x="56" y="{y + 30}" class="floor-name" fill="{name_col}">{mark}{E(r["name"])}</text>'
                    f'<text x="56" y="{y + 50}" class="room">floor {floor_no}</text>')
         if not built_:
@@ -503,6 +504,7 @@ def building(rotations, career, games, here):
             continue
         g, p = games[r["key"]]
         open_v, active = unlocked(g, p), active_variant(g, p)
+        dept_open = department_open(r)
         room_w = (lift_x - 250 - 16) // 2
         for j, v in enumerate(letters(g)):
             x = 230 + j * (room_w + 16)
@@ -514,15 +516,21 @@ def building(rotations, career, games, here):
                 st, sym, fill, edge = "signed off", "✓", "#e3f3ea", "#1b7a4a"
             elif r["key"] == here and v == active:
                 st, sym, fill, edge = "you are here", "▶", "#e5f0fa", "#1f6fb2"
+            elif being_built(g, v):
+                st, sym, fill, edge = "being built", "🚧", "url(#hatch)", "#c9a64a"
+            elif not dept_open:
+                st, sym, fill, edge = f"opens when {previous_department(r)['name']} Core (A) is signed off", "🔒", "#eceff3", "#a9b3bf"
             elif v in open_v:
                 st, sym, fill, edge = "open", "○", "#ffffff", "#5d6877"
             else:
                 st, sym, fill, edge = f"locked until {letters(g)[j - 1]} is signed off", "🔒", "#eceff3", "#a9b3bf"
-            dash = ' stroke-dasharray="5 4"' if sym == "🔒" else ""
+            dash = ' stroke-dasharray="5 4"' if sym in ("🔒", "🚧") else ""
+            sub = (f"opens after {previous_department(r)['name']} Core" if not dept_open and j == 0
+                   else info.get("title", ""))
             out.append(f'<g><title>{E(r["name"])} {E(info.get("level", v))}: {E(st)}</title>'
                        f'<rect x="{x}" y="{y + 8}" width="{room_w}" height="{fh - 16}" rx="6" fill="{fill}" stroke="{edge}" stroke-width="2"{dash}/>'
                        f'<text x="{x + 12}" y="{y + 28}" class="room-name" fill="{edge}">{sym} {E(info.get("level", v))} ({v})</text>'
-                       f'<text x="{x + 12}" y="{y + 45}" class="room">{E(_clip(info.get("title", ""), 40))}</text>'
+                       f'<text x="{x + 12}" y="{y + 45}" class="room">{E(_clip(sub, 36))}</text>'
                        f'<rect x="{x + 12}" y="{y + 52}" width="{room_w - 24}" height="7" rx="3.5" fill="#e1e6ec"/>'
                        f'<rect x="{x + 12}" y="{y + 52}" width="{(room_w - 24) * n_d / max(1, n_all):.0f}" height="7" rx="3.5" fill="{edge}"/>'
                        f'<text x="{x + room_w - 12}" y="{y + 28}" text-anchor="end" class="room">{n_d}/{n_all}</text></g>')
@@ -549,7 +557,7 @@ def passport(rotations, career):
                        f'<circle cx="{x}" cy="{y}" r="24" fill="none" stroke="{ink}" stroke-width="1"/>'
                        f'<text x="{x}" y="{y - 3}" text-anchor="middle" class="pp-stamp" fill="{ink}" style="font-size:{min(11, 66 / max(1, len(r["name"].split()[0]))):.1f}px">{E(r["name"].split()[0].upper())}</text>'
                        f'<text x="{x}" y="{y + 12}" text-anchor="middle" class="pp-small" fill="{ink}" style="font-size:9px">SIGNED ✓</text></g>'
-                       f'<text x="{x + 40}" y="{y + 4}" class="pp-small" fill="{ink}">{E(r["name"])}</text>')
+                       f'<text x="{x + 40}" y="{y + 4}" class="pp-small" fill="{ink}">{E(r["name"].split()[0])}</text>')
         else:
             out.append(f'<circle cx="{x}" cy="{y}" r="28" fill="none" stroke="#c4b79a" stroke-width="2" stroke-dasharray="4 4"/>'
                        f'<text x="{x}" y="{y + 4}" text-anchor="middle" class="pp-small" fill="#b0a283">?</text>'
@@ -670,7 +678,7 @@ def render_page(rotations, career, games, here):
 <div class="kp"><span class="muted">Title</span><b>{E(career_title(career))}</b></div>
 <div class="next" title="Run this in your terminal after saving">python play.py</div></header>
 <main><section class="card" style="grid-column:1/-1"><h2>The building</h2>
-<p class="muted" style="margin:0 0 6px">One floor per department. Sign off Core (A) to open Advanced (B); sign off both for a passport stamp.</p>
+<p class="muted" style="margin:0 0 6px">One floor per department, worked from the ground up. Sign off a floor's Core (A) to open its Advanced (B) and the next floor's Core; sign off both variants for a passport stamp.</p>
 {building(rotations, career, games, here)}</section>
 <div class="col"><section class="card"><h2>{E(rot["name"])} floor · <span class="variant">{E(s["variant"])}</span></h2>
 <p class="muted" style="margin:0 0 6px">One desk per problem. Clear a boss with the habits and you move one desk closer to {E(boss_room)}.</p>

@@ -1,0 +1,544 @@
+{
+ "rotation": "Capital",
+ "client": "Larkspur Motor",
+ "variants": {
+  "A": {
+   "title": "Reserve risk",
+   "level": "Core",
+   "client": "Larkspur Motor"
+  },
+  "B": {
+   "title": "being built",
+   "level": "Advanced",
+   "client": "Larkspur Motor",
+   "building": true
+  }
+ },
+ "cast": {
+  "sam": "Sam Adeyemi, Manager, Capital Modelling",
+  "ruth": "Ruth Calloway, CRO (Larkspur)",
+  "kenji": "Kenji Watanabe, Reserving (Larkspur)",
+  "alan": "Alan Whitfield, Risk Committee chair (Larkspur)"
+ },
+ "looks": {
+  "sam": [
+   "#6b4430",
+   "#1d1d1d",
+   "#5b3e96",
+   "crop",
+   [
+    "glasses"
+   ]
+  ],
+  "ruth": [
+   "#f2d0b5",
+   "#3b2a1e",
+   "#1b7a4a",
+   "bob",
+   []
+  ],
+  "kenji": [
+   "#e8c09b",
+   "#1d1d1d",
+   "#5d6877",
+   "side",
+   [
+    "glasses"
+   ]
+  ],
+  "alan": [
+   "#efc9a8",
+   "#bdbdbd",
+   "#2f3a48",
+   "bald",
+   []
+  ]
+ },
+ "reviewer": "sam",
+ "ranks": [
+  "Analyst (day one)",
+  "Analyst",
+  "Analyst II",
+  "Senior Analyst",
+  "Senior Analyst II",
+  "Consultant",
+  "Consultant II",
+  "Senior Consultant",
+  "Assistant Manager",
+  "Manager-designate",
+  "Capital lead on Larkspur"
+ ],
+ "habit_gate": 2,
+ "xp": {
+  "first_try": 25,
+  "unaided": 15,
+  "card": 10
+ },
+ "pass": {
+  "min_rating": "Solid",
+  "min_habits": 0.6
+ },
+ "signed_off": {
+  "A": "Sam signs off the core rotation. Capital Advanced is still being built; its room opens when it's ready.",
+  "B": "Sam signs your rotation form: Capital stamped in your passport."
+ },
+ "problems": [
+  {
+   "id": "A1",
+   "letter": "A",
+   "n": 1,
+   "title": "Paid chain ladder",
+   "intro": [
+    "sam: Ruth wants an independent view of reserve risk for the ORSA. Step one: rebuild their paid chain ladder.",
+    "kenji: Our Excel is the official one. If yours doesn't reconcile to the pound, we'll argue about the wrong thing."
+   ],
+   "missions": [
+    {
+     "id": "A1.1",
+     "title": "The triangle",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Python::imports|load_paid|triangle"
+     ],
+     "ask": "Load the paid valuations and build the ex-cat paid triangle in pandas.",
+     "how": [
+      "pivot_table on accident year and development age.",
+      "Future cells stay NaN."
+     ]
+    },
+    {
+     "id": "A1.2",
+     "title": "Chain ladder",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Python::ata|chain_ladder|ultimate|total reserve"
+     ],
+     "ask": "Volume-weighted link ratios, cumulative factors, ultimates and reserves.",
+     "how": [
+      "ata_factors and chain_ladder in starter.py."
+     ]
+    },
+    {
+     "id": "A1.3",
+     "title": "Paste and compare",
+     "from": "kenji",
+     "xp": 20,
+     "checks": [
+      "Recon sheet::triangle|PY_"
+     ],
+     "ask": "Your triangle, ultimates and reserves on the Recon sheet next to the client's.",
+     "how": [
+      "Paste values; the client's figures are already there."
+     ]
+    },
+    {
+     "id": "A1.4",
+     "title": "Live checks",
+     "from": "kenji",
+     "xp": 15,
+     "checks": [
+      "Recon sheet::Recon_"
+     ],
+     "ask": "Difference cells that stay live and show zero.",
+     "how": [
+      "Formulas, not typed zeros.",
+      "Absolute differences, so errors can't cancel."
+     ]
+    },
+    {
+     "id": "BOSS-A1",
+     "title": "BOSS: Which reserve?",
+     "from": "sam",
+     "xp": 50,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Ruth asked for 'the reserve'. Pick the basis you'd quote and say why in the cell provided.\"",
+     "how": [
+      "Reserve_Basis, Reserve_Answer and Assumption_Reserve on the Answer sheet.",
+      "Every check in python check.py capital A 1 has to pass."
+     ],
+     "story": [
+      "sam: Reconciled to the pound, and a basis Ruth can quote without a footnote.",
+      "kenji: Our numbers and yours agree. That's the first meeting I've enjoyed this year."
+     ],
+     "card": {
+      "title": "'The reserve' means...",
+      "text": "Everything still to pay on past claims, or only the claims not yet reported?",
+      "options": [
+       {
+        "label": "Total outstanding: everything still to pay",
+        "match": "label:^Reserve_Basis = Total outstanding"
+       },
+       {
+        "label": "IBNR only: the not-yet-reported part",
+        "match": "label:^Reserve_Basis = IBNR only"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A2",
+   "letter": "A",
+   "n": 2,
+   "title": "Mack",
+   "intro": [
+    "sam: Mack next. One number for how uncertain the reserve is, by year and in total.",
+    "ruth: My deputy wants 'the CV by year' for a slide."
+   ],
+   "missions": [
+    {
+     "id": "A2.1",
+     "title": "Sigma and SE by year",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Python::imports|sigma2|SE by AY"
+     ],
+     "ask": "Mack's sigma squared and the standard error for each accident year.",
+     "how": [
+      "The last sigma needs an extrapolation: follow the brief.",
+      "No tail."
+     ]
+    },
+    {
+     "id": "A2.2",
+     "title": "The total",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Python::total SE"
+     ],
+     "ask": "The standard error of the total reserve, with the correlation between years.",
+     "how": [
+      "It is not the square root of the sum of squares. That's the point of the next mission."
+     ]
+    },
+    {
+     "id": "A2.3",
+     "title": "Onto the sheet",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Mack sheet::SE_2|SE_Total|SqrtSumSq|Correlation"
+     ],
+     "ask": "SEs pasted, and how much the total differs from the naive sum of squares.",
+     "how": [
+      "SE_SqrtSumSq and SE_Correlation_Effect as formulas."
+     ]
+    },
+    {
+     "id": "A2.4",
+     "title": "Two sentences",
+     "from": "ruth",
+     "xp": 20,
+     "checks": [
+      "Written parts::Explain|captures"
+     ],
+     "ask": "Two sentences: what Mack captures and what it doesn't.",
+     "how": [
+      "Estimation and process variation; then what's missing."
+     ]
+    },
+    {
+     "id": "BOSS-A2",
+     "title": "BOSS: CV relative to what?",
+     "from": "ruth",
+     "xp": 55,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"The CV by year, please.\" Decide what the CV is relative to, and say why. It changes how the older years look.",
+     "how": [
+      "CV_Basis, CVs by year, CV_Total and Assumption_CV.",
+      "Every check in python check.py capital A 2 has to pass."
+     ],
+     "story": [
+      "ruth: Now I understand why the old years look so different. Thank you.",
+      "sam: And two sentences that say what Mack can't see. That's the honest version."
+     ],
+     "card": {
+      "title": "CV relative to...",
+      "text": "Standard error divided by the reserve, or by the ultimate?",
+      "options": [
+       {
+        "label": "The reserve: uncertainty in what's still to pay",
+        "match": "label:^CV_Basis = Reserve"
+       },
+       {
+        "label": "The ultimate: uncertainty in the year's whole cost",
+        "match": "label:^CV_Basis = Ultimate"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A3",
+   "letter": "A",
+   "n": 3,
+   "title": "ODP bootstrap",
+   "intro": [
+    "sam: Now the main event: a bootstrap of the paid triangle, ten thousand simulations, seeded.",
+    "ruth: The board will ask about the worst case. I need to know what we mean by it."
+   ],
+   "missions": [
+    {
+     "id": "A3.1",
+     "title": "Residuals",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Python::imports|fitted|Pearson|phi|residual pool"
+     ],
+     "ask": "Fitted incrementals, Pearson residuals, the scale parameter and the residual pool.",
+     "how": [
+      "Back-fit the incrementals from the chain ladder.",
+      "numpy primer in hints.md."
+     ]
+    },
+    {
+     "id": "A3.2",
+     "title": "Simulate",
+     "from": "sam",
+     "xp": 30,
+     "checks": [
+      "Python::finite|seed"
+     ],
+     "ask": "Ten thousand simulated reserves that reproduce with the same seed.",
+     "how": [
+      "np.random.default_rng(seed)."
+     ]
+    },
+    {
+     "id": "A3.3",
+     "title": "Summarise",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Python::summarise|your |histogram"
+     ],
+     "ask": "Mean, SD and percentiles within tolerance of a large reference run, and a histogram.",
+     "how": [
+      "Your draws won't match ours one for one; your distribution should."
+     ]
+    },
+    {
+     "id": "A3.4",
+     "title": "Results sheet",
+     "from": "ruth",
+     "xp": 20,
+     "checks": [
+      "Results workbook::pasted|Boot_|Mack_CV|P995"
+     ],
+     "ask": "Paste the statistics and compare them with the chain ladder and Mack.",
+     "how": [
+      "Comparison cells are formulas."
+     ]
+    },
+    {
+     "id": "BOSS-A3",
+     "title": "BOSS: What is 'the worst case'?",
+     "from": "ruth",
+     "xp": 60,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"What's the worst case?\" Pick a number from your distribution and say what you mean by it.",
+     "how": [
+      "WorstCase_Answer linked to a statistic, and Assumption_WorstCase.",
+      "Every check in python check.py capital A 3 has to pass."
+     ],
+     "story": [
+      "ruth: A worst case I can define in one sentence. That's what I needed.",
+      "sam: Seeded, reproducible, and within tolerance. The model review will be short."
+     ],
+     "card": {
+      "title": "'The worst case' is...",
+      "text": "Your simulations give a 99.5th percentile and a maximum.",
+      "options": [
+       {
+        "label": "The 99.5th percentile: the 1-in-200 the regulator uses",
+        "match": "label:^WorstCase_Answer = 99\\.5th"
+       },
+       {
+        "label": "The largest simulation: the worst we saw",
+        "match": "label:^WorstCase_Answer = maximum"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A4",
+   "letter": "A",
+   "n": 4,
+   "title": "Capital exhibit",
+   "intro": [
+    "ruth: Turn the distribution into capital, on one exhibit, for the Risk Committee pre-meet.",
+    "sam: A tail switch, a sensitivity table, and a Goal Seek. It has to follow the switch live."
+   ],
+   "missions": [
+    {
+     "id": "A4.1",
+     "title": "The live exhibit",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Live exhibit::Tail_|BE_|P995"
+     ],
+     "ask": "Best estimate and 99.5th percentile, following the tail switch.",
+     "how": [
+      "Tail_Scenario drives everything.",
+      "Save with the switch on Base."
+     ]
+    },
+    {
+     "id": "A4.2",
+     "title": "Against own funds",
+     "from": "ruth",
+     "xp": 20,
+     "checks": [
+      "Live exhibit::RR_|OwnFunds|OF_After"
+     ],
+     "ask": "Reserve risk capital as a share of own funds, and own funds after the shock.",
+     "how": [
+      "Own funds move with the best estimate: think about why."
+     ]
+    },
+    {
+     "id": "A4.3",
+     "title": "Sensitivity",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Sensitivity table"
+     ],
+     "ask": "Low, Base and High tails side by side, with a check against the live figures.",
+     "how": [
+      "A Data Table, or formulas per scenario.",
+      "Check_Live_vs_Table ~ 0."
+     ]
+    },
+    {
+     "id": "A4.4",
+     "title": "Goal Seek",
+     "from": "sam",
+     "xp": 15,
+     "checks": [
+      "Goal Seek"
+     ],
+     "ask": "The tail at which reserve risk would use half of own funds.",
+     "how": [
+      "Data > What-If Analysis > Goal Seek.",
+      "Paste the result as a value."
+     ]
+    },
+    {
+     "id": "BOSS-A4",
+     "title": "BOSS: One year or ultimate?",
+     "from": "ruth",
+     "xp": 60,
+     "boss": true,
+     "scene": "office",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"I've read that the bootstrap measures something different from the regulator's 12 months. I need a clear statement of what we've assumed, and whether it makes the number too high or too low.\"",
+     "how": [
+      "Assumption_Horizon on the Exhibit.",
+      "Every check in python check.py capital A 4 has to pass."
+     ],
+     "story": [
+      "ruth: One page, live, and an honest line on the horizon. I can take that into the room.",
+      "sam: The Goal Seek answer is the one Alan will remember."
+     ],
+     "card": {
+      "title": "Against a one-year view, the bootstrap number is probably...",
+      "text": "The bootstrap looks at the reserve until it's all paid; the regulator looks 12 months ahead.",
+      "options": [
+       {
+        "label": "Too high: ultimate uncertainty is wider than one year's",
+        "match": "label:^one-year vs ultimate assumption stated"
+       },
+       {
+        "label": "Too low, or about right, with a reason",
+        "match": "label:^one-year vs ultimate assumption stated"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "A5",
+   "letter": "A",
+   "n": 5,
+   "title": "Board note",
+   "intro": [
+    "ruth: The pre-meet went well. Alan, our Risk Committee chair, said he believes the number but doesn't know what it means.",
+    "sam: One page, for a sharp former banker who isn't an actuary. And honest about what the model leaves out."
+   ],
+   "missions": [
+    {
+     "id": "A5.1",
+     "title": "One page",
+     "from": "sam",
+     "xp": 15,
+     "checks": [
+      "Board note::exists|length|jargon"
+     ],
+     "ask": "board_note.md on one page, with no actuarial jargon.",
+     "how": [
+      "Target 300-450 words."
+     ]
+    },
+    {
+     "id": "A5.2",
+     "title": "The numbers that matter",
+     "from": "ruth",
+     "xp": 25,
+     "checks": [
+      "Board note::quotes|confidence"
+     ],
+     "ask": "Reserve risk capital, own funds, and the confidence level in plain words.",
+     "how": [
+      "The same figures as your exhibit, rounded sensibly."
+     ]
+    },
+    {
+     "id": "BOSS-A5",
+     "title": "BOSS: What the model leaves out",
+     "from": "ruth",
+     "xp": 70,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Be honest about what the model leaves out, and which way each gap would push the number. I'd rather say it now than have the regulator say it later.\"",
+     "how": [
+      "The 'what it leaves out' section of board_note.md.",
+      "Every check in python check.py capital A 5 has to pass."
+     ],
+     "story": [
+      "ruth: Alan read it twice and asked a good question. That's the best outcome there is.",
+      "kenji: And the tail paragraph is fair to the reserving team. Thank you."
+     ]
+    }
+   ]
+  }
+ ]
+}

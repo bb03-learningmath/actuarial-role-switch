@@ -10,10 +10,11 @@ The game layer for the role tracks: rotations, missions, XP, ranks, decision car
     python play.py review      end-of-variant review: pass Core (A) to open Advanced (B), pass B for the stamp
     python play.py rate N S    record your manager's Status for problem N: ready, edits or notyet
     python play.py redo N      start problem N again from a fresh starter (keeps your old files)
-    python play.py switch [R]  list rotations, or move to rotation R (pricing, reinsurance)
+    python play.py switch [R]  list departments, or move to R (pricing, claims, reinsurance, capital)
     python play.py reset       start the current rotation's game again (asks first; your files stay)
 
-N can be a number (current variant) or an id like B3. Save and close your workbook in Excel before running it:
+Departments open in order, Pricing -> Claims analytics -> Reinsurance -> Capital: each one's Core (A)
+opens when the previous department's Core is signed off. N can be a number (current variant) or an id like B3. Save and close your workbook in Excel before running it:
 the checker reads the values Excel stored at the last save. Game state lives in career.json (root) and
 progress.json (one per rotation).
 """
@@ -44,20 +45,24 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 LINE = "-" * 72
-# The four departments, in the order they appear on the office building. A track is
-# (sub-folder, checker): a module name with collect(n), or None for a track with its own _lib/checker.py.
+# The four departments, in unlocking order: each department's Core (A) opens once the previous
+# department's Core is signed off. A track is (sub-folder, checker): a module name with collect(n),
+# "claims" for claims-analytics (a checks.py per problem folder), or None for a track with its own
+# _lib/checker.py (reinsurance).
 ROTATIONS = [
     {"key": "pricing", "name": "Pricing", "folder": "pricing",
      "tracks": {"A": ("A_rate_indication", "checks.pricing_A"), "B": ("B_glm_rating_plan", "checks.pricing_B")}},
+    {"key": "claims", "name": "Claims analytics", "folder": "claims-analytics",
+     "tracks": {"A": ("A", "claims"), "B": ("B", "claims")}},
     {"key": "reinsurance", "name": "Reinsurance", "folder": "reinsurance", "tracks": {"A": ("A", None), "B": ("B", None)}},
-    {"key": "claims", "name": "Claims analytics", "folder": "claims-analytics", "tracks": {}},
-    {"key": "capital", "name": "Capital", "folder": "capital", "tracks": {}},
+    {"key": "capital", "name": "Capital", "folder": "capital", "tracks": {"A": ("A_reserve_risk", "checks.capital_A")}},
 ]
 CAREER_TITLES = ["New joiner", "Specialist", "Two-role analyst", "Three-role analyst", "Generalist actuary"]
 RATINGS = ["Developing", "Solid", "Strong", "Exceptional"]
 STATUS_POINTS = {"ready": 2, "edits": 1, "notyet": 0}
 STATUS_TEXT = {"ready": "Ready to send", "edits": "Ready after small edits", "notyet": "Not yet"}
-WORK_FILES = ("starter.xlsx", "starter.py", "memo.md", "reply.md", "cfo_summary.md")
+WORK_FILES = ("starter.xlsx", "starter.py", "memo.md", "reply.md", "cfo_summary.md",
+              "issues_log.xlsx", "director_brief.md", "board_note.md")
 # Habits are read from the checker's own lines (game.json "habits" can override these).
 HABITS = {
     "stated": r"assumption|explained|rationale|reason|decided|decision",
@@ -128,21 +133,50 @@ def letters(game):
     return list(game.get("variants", {"A": {}}).keys())
 
 
+def being_built(game, v):
+    """A variant listed in game.json but not written yet (shown as a locked room)."""
+    return bool(game.get("variants", {}).get(v, {}).get("building")) or not problems_of(game, v)
+
+
 def unlocked(game, prog):
     """Variants open to play: A always, each later one once the one before is signed off."""
     out = []
     for i, v in enumerate(letters(game)):
+        if being_built(game, v):
+            break
         if i == 0 or letters(game)[i - 1] in prog["variants_passed"]:
             out.append(v)
     return out
 
 
 def active_variant(game, prog):
-    """The variant being worked on: the first unlocked one not yet signed off (or the last one)."""
-    for v in unlocked(game, prog):
+    """The variant being worked on: the first unlocked one not yet signed off (or the last open one)."""
+    open_ = unlocked(game, prog)
+    for v in open_:
         if v not in prog["variants_passed"]:
             return v
-    return letters(game)[-1]
+    return open_[-1] if open_ else letters(game)[0]
+
+
+def previous_department(rot):
+    i = ROTATIONS.index(rot)
+    return ROTATIONS[i - 1] if i else None
+
+
+def department_open(rot):
+    """Pricing is always open; each later department opens when the one before has its Core signed off."""
+    prev = previous_department(rot)
+    if prev is None:
+        return True
+    if not built(prev):
+        return department_open(prev)
+    g = load_game(prev)
+    return letters(g)[0] in load_progress(prev)["variants_passed"]
+
+
+def next_department(rot):
+    i = ROTATIONS.index(rot)
+    return ROTATIONS[i + 1] if i + 1 < len(ROTATIONS) else None
 
 
 def variant_label(game, v):
@@ -159,7 +193,12 @@ def boss_of(prob):
 
 
 def current(game, prog):
-    """(problem, mission) to work on, within the active variant."""
+    """(problem, mission) to work on: a problem being redone first, else the active variant's next one."""
+    for prob in game["problems"]:
+        st = prog["problems"].get(prob["id"], {})
+        if st.get("redo") and not st.get("boss_passed"):
+            m = next((m for m in prob["missions"] if m["id"] not in prog["done"]), boss_of(prob))
+            return prob, m
     v = active_variant(game, prog)
     probs = problems_of(game, v)
     for prob in probs:
@@ -250,10 +289,53 @@ def _lib_checker(rot, letter):
     return _LIBS[key]
 
 
+def _claims_checks(rot, prob, solution):
+    """claims-analytics: each problem folder has a checks.py importing Report from <letter>/shared/checklib.py."""
+    shared = str(ROOT / rot["folder"] / prob["letter"] / "shared")
+    sys.modules.pop("checklib", None)  # A and B each have their own checklib
+    sys.path.insert(0, shared)
+    try:
+        import checklib
+        made = []
+
+        class Recorder(checklib.Report):
+            def __init__(self, title):
+                self.title, self.n_pass, self.n_fail, self.results, self._sec = title, 0, 0, [], ""
+                made.append(self)
+
+            def section(self, name):
+                self._sec = name
+
+            def check(self, ok, label, hint=""):
+                self.n_pass += bool(ok)
+                self.n_fail += not ok
+                self.results.append((self._sec, "PASS" if ok else "FAIL", str(label), "" if ok else str(hint or "").strip()))
+                return bool(ok)
+
+            def info(self, msg):
+                pass
+
+            def summary(self):
+                return self.n_fail == 0
+
+        checklib.Report = Recorder
+        folder = problem_folder(rot, prob)
+        spec = importlib.util.spec_from_file_location(f"_game_claims_{prob['letter']}_{prob['n']}", folder / "checks.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.run(folder, solutions=solution)
+        return made[-1].results if made else []
+    finally:
+        sys.path.remove(shared)
+        sys.modules.pop("checklib", None)
+
+
 def run_checks(rot, prob, solution=False):
     """Run the track's checker quietly. Returns a list of (section, status, label, hint)."""
     _, module = rot["tracks"][prob["letter"]]
     with contextlib.redirect_stdout(io.StringIO()):
+        if module == "claims":
+            return _claims_checks(rot, prob, solution)
         if module:
             return importlib.import_module(module).collect(prob["n"], solution=solution).results
         ck = _lib_checker(rot, prob["letter"])
@@ -426,7 +508,7 @@ def show_mission(rot, game, prog, prob, m):
         else:
             print(f" Your call: {c['options'][st['card']]['label']}")
     print(f" Work in: {rel(folder)}/  ({', '.join(present_files(folder))})")
-    print(f" Brief: {rel(folder / 'brief.md')}    Full checker: python check.py {rot['folder']} {prob['letter']} {prob['n']}")
+    print(f" Brief: {rel(folder / 'brief.md')}    Full checker: python check.py {rot['key']} {prob['letter']} {prob['n']}")
 
 
 # ------------------------------------------------------------------ the main check
@@ -436,7 +518,12 @@ def play(rot, game, prog, career):
         header(rot, game, prog, career)
         v = active_variant(game, prog)
         if rot["key"] in career["stamps"]:
-            print(" " + game["signed_off"]["B"])
+            print(" " + game["signed_off"][letters(game)[-1]])
+        elif v in prog["variants_passed"]:
+            print(" " + game["signed_off"][v])
+            nxt = next_department(rot)
+            if nxt and built(nxt):
+                print(f" Next floor: python play.py switch {nxt['key']}")
         else:
             plan = [p for p in prog.get("redo_plan", []) if not pstate(prog, p)["redo"]]
             if plan:
@@ -453,7 +540,7 @@ def play(rot, game, prog, career):
     except Exception as e:  # noqa: BLE001
         header(rot, game, prog, career)
         print(f" The checker stopped on {prob['id']}: {type(e).__name__}: {e}")
-        print(f" Run python check.py {rot['folder']} {prob['letter']} {prob['n']} to see the full output.")
+        print(f" Run python check.py {rot['key']} {prob['letter']} {prob['n']} to see the full output.")
         print("=" * 72)
         save_progress(rot, prog)
         return
@@ -488,7 +575,7 @@ def play(rot, game, prog, career):
                 lines.append(f" Boss: {sum(r[1] != 'FAIL' for r in results)} of {len(results)} checks pass.")
                 lines += [f"  [ ] {r[2]}" + (f"\n      hint: {r[3].splitlines()[0]}" if r[3] else "") for r in fails[:5]]
                 if len(fails) > 5:
-                    lines.append(f"  ... and {len(fails) - 5} more (python check.py {rot['folder']} {prob['letter']} {prob['n']})")
+                    lines.append(f"  ... and {len(fails) - 5} more (python check.py {rot['key']} {prob['letter']} {prob['n']})")
                 continue
             st["boss_passed"] = True
             st["first_try"] = st["boss_runs"] == 0
@@ -586,7 +673,7 @@ def cmd_status(rot, game, prog, career):
     header(rot, game, prog, career)
     open_v = unlocked(game, prog)
     for v in letters(game):
-        mark = "signed off" if v in prog["variants_passed"] else ("open" if v in open_v else "locked")
+        mark = "signed off" if v in prog["variants_passed"] else ("open" if v in open_v else "being built" if being_built(game, v) else "locked")
         print(f" {variant_label(game, v)}  [{mark}]")
         for prob in problems_of(game, v):
             st = pstate(prog, prob["id"])
@@ -734,7 +821,7 @@ def cmd_review(rot, game, prog, career):
     newly = passed and v not in prog["variants_passed"]
     if newly:
         prog["variants_passed"].append(v)
-        last = v == letters(game)[-1]
+        last = all(x in prog["variants_passed"] for x in letters(game))
         if last and rot["key"] not in career["stamps"]:
             career["stamps"].append(rot["key"])
             save_career(career)
@@ -769,6 +856,9 @@ def cmd_review(rot, game, prog, career):
         print(f"  PASSED. {game['signed_off'][v]}")
         if rot["key"] in career["stamps"]:
             print(f"  Career title: {career_title(career)}.")
+        nxt = next_department(rot)
+        if v == letters(game)[0] and nxt and built(nxt):
+            print(f"  The {nxt['name']} floor is open: python play.py switch {nxt['key']} (finish Advanced here whenever you like).")
         if unrated:
             print(f"  (Problems {', '.join(unrated)} have no manager Status recorded; adding them can lift the rating.)")
     else:
@@ -811,7 +901,7 @@ def git_original(path):
                            text=True, check=True)
         commits = r.stdout.split()
         if not commits:
-            return False
+            return None  # a file you created (e.g. issues_log.xlsx): no starter copy to restore
         subprocess.run(["git", "checkout", commits[-1], "--", r_], cwd=ROOT, check=True, capture_output=True)
         return True
     except Exception:  # noqa: BLE001
@@ -835,6 +925,10 @@ def cmd_redo(rot, game, prog, career, args):
         keep = folder / f"{f.stem}_attempt{k}{f.suffix}"
         shutil.copyfile(f, keep)
         ok = git_original(f)
+        if ok is None:
+            f.unlink()
+            print(f"  {name}: kept as {keep.name}; you start this one from scratch.")
+            continue
         print(f"  {name}: kept as {keep.name}; " + ("fresh copy restored." if ok else
               "couldn't restore it with git. Restore it yourself (git checkout -- <file>) or re-download it."))
     prog["done"] = [d for d in prog["done"] if not any(m["id"] == d for m in prob["missions"])]
@@ -853,6 +947,8 @@ def cmd_switch(career, args):
             here = "  <- you are here" if r["key"] == career["current"] else ""
             if r["key"] in career["stamps"]:
                 s = "stamped"
+            elif built(r) and not department_open(r):
+                s = f"locked until {previous_department(r)['name']} Core (A) is signed off"
             elif built(r):
                 g, p = load_game(r), load_progress(r)
                 s = f"open · {variant_label(g, active_variant(g, p))} · {p['xp']} XP"
@@ -868,6 +964,8 @@ def cmd_switch(career, args):
         print(f"No department '{args[0]}'. Try: {', '.join(x['key'] for x in ROTATIONS)}")
     elif not built(r):
         print(f"The {r['name']} department isn't built yet: it has no {rel(game_path(r))}.")
+    elif not department_open(r):
+        print(f"The {r['name']} floor is locked. It opens when {previous_department(r)['name']} Core (A) is signed off.")
     else:
         career["current"] = r["key"]
         save_career(career)
@@ -897,8 +995,8 @@ def draw(rot, game, prog, career):
 def main(argv):
     career = load_career()
     rot = rotation(career["current"])
-    if rot is None or not built(rot):
-        rot = next(r for r in ROTATIONS if built(r))
+    if rot is None or not built(rot) or not department_open(rot):
+        rot = next(r for r in ROTATIONS if built(r) and department_open(r))
         career["current"] = rot["key"]
     save_career(career)
     game, prog = load_game(rot), load_progress(rot)

@@ -39,23 +39,25 @@ python data/generate.py
 python play.py
 ```
 
-`play.py` turns the tracks into one placement in an office building, one floor per department. Each department is a **rotation** with a **Core (A)** and an **Advanced (B)** variant: B opens when A's review passes, and passing B stamps your passport. Pricing and Reinsurance are playable now; Claims analytics and Capital are marked as being built. In each variant, every problem is split into short **missions** that end in a **boss** (the brief's real deliverable), and you earn XP and ranks as you go. It runs the same checker as `check.py`, so nothing about the work changes: you still build in `starter.xlsx` / `starter.py` / `memo.md`.
+`play.py` turns the tracks into one placement in an office building, one floor per department. Each department is a **rotation** with a **Core (A)** and an **Advanced (B)** variant: B opens when A's review passes, and passing B stamps your passport. You start on the ground floor and work up: **Pricing → Claims analytics → Reinsurance → Capital**. Signing off a department's Core (A) also opens the next department's Core, so you can leave an Advanced variant for later. Capital Advanced is still being built and shows as a locked room. In each variant, every problem is split into short **missions** that end in a **boss** (the brief's real deliverable), and you earn XP and ranks as you go. It runs the same checker as `check.py`, so nothing about the work changes: you still build in `starter.xlsx` / `starter.py` / `memo.md`.
 
 - **Missions** are checker sections in bite-sized order, each an email from someone on the engagement. Run `python play.py` after every save; it pays XP for anything newly passing and tells you what's next.
 - **Bosses** need every check to pass, plus a **decision card** for the brief's deliberate ambiguity (`python play.py card`). Every option is defensible; the only wrong move is a workbook that disagrees with your call.
 - **Promotion** after a boss needs 2 of 3 habits, read from the checker: *stated it* (assumption cells written), *linked* (no typed numbers in answer cells), *no flags* (no judgement warnings).
 - **Bonuses:** +25 XP if the boss passes on the first check after you've seen it, +15 if you didn't use `python play.py hint` on that problem.
-- **Reviews still come from Claude.** After a boss, say `review pricing A <n>` (or `review reinsurance B <n>`), then record Priya's Status: `python play.py rate <n> ready|edits|notyet`.
+- **Reviews still come from Claude.** After a boss, say `review <track> <A|B> <n>` (e.g. `review claims B 3`), then record the reviewer's Status: `python play.py rate <n> ready|edits|notyet`.
 - **Sign-off.** When every boss is down, `python play.py review` scores the rotation. Solid or better with habits at 60%+ stamps your passport; below that you get a development plan and `python play.py redo <n>` restarts the weakest problem (your old files are kept as `*_attempt1.*`).
 - **Office.** `python play.py office` opens `office.html`: the building, your floor plan, missions, inbox, staff ID, stickers, passport and the latest comic strip. `gallery.html` keeps every strip.
-- **Demos:** [`media/demo_pricing.mp4`](media/demo_pricing.mp4) and [`media/demo_reinsurance.mp4`](media/demo_reinsurance.mp4), 20 seconds each.
+- **Demos:** [`media/demo_pricing.mp4`](media/demo_pricing.mp4) and [`media/demo_reinsurance.mp4`](media/demo_reinsurance.mp4), 20 seconds each (recorded before Claims and Capital joined).
 
-Other commands: `status`, `open`, `switch` (list or change rotation), `reset`. Game state is in `career.json` and `<department>/progress.json`, ignored by git. Design notes: [`GAME_DESIGN.md`](GAME_DESIGN.md).
+Other commands: `status`, `open`, `switch` (list departments or move to an open one), `reset`. Game state is in `career.json` and `<department>/progress.json`, ignored by git. Design notes: [`GAME_DESIGN.md`](GAME_DESIGN.md).
 
 ## Checking your work
 
 ```bash
 python check.py pricing A 1
+python check.py claims B 2
+python check.py reinsurance A 3
 python check.py capital A 1
 ```
 
@@ -64,14 +66,16 @@ This prints PASS/FAIL per item, with a hint for each FAIL. Add `--solution` to c
 ## Layout
 
 ```
-data/       shared synthetic data + generator (see data/README.md)
+data/       Larkspur synthetic data + generator (see data/README.md); data/corvane/ and data/harbourline/ for the other clients
 pricing/    pricing track (README, REVIEW protocol, problems)
+claims-analytics/  claims track (README; each problem has its own REVIEW.md and checks.py)
+reinsurance/       reinsurance track (README, REVIEW protocol per variant, _lib checker)
 capital/    capital track (README, REVIEW protocol, problems)
 checks/     checker code and reference calculations (reading it = reading the solutions)
 tools/      maintainer scripts: build starters/solutions, inspect a workbook
 check.py    checker entry point
 play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py draws office.html
-*/game.json one per rotation: missions, cast, cards, ranks
+*/game.json one per department: missions, cast, cards, ranks
 ```
 
 Maintainers: `python tools/build_pricing_A.py` (and `build_pricing_B.py`) rebuild and recalculate the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files. The same applies to `python tools/build_capital_A.py`.
