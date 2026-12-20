@@ -62,8 +62,9 @@ Strip lines come from `game.json` (`intro`, the boss `scene`/`story`), so they m
 
 ## Demo videos
 
-`media/demo_pricing.mp4` and `media/demo_reinsurance.mp4` (20 s each) replay real `play.py` output and
-office snapshots from a scripted playthrough on the model answers in a scratch clone.
+`media/demo_<department>_core.mp4` and `media/demo_<department>_advanced.mp4` (eight clips, 20 s each) replay real
+`play.py` output and office snapshots from a scripted playthrough on the model answers in a scratch clone. Each
+starts from the state a learner would be in: earlier floors signed off, and Core done before an Advanced clip.
 
 ## Why this order
 
