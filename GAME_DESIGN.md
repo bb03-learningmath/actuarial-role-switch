@@ -2,7 +2,7 @@
 
 `python play.py` turns the role tracks into one placement: an office building with one floor per department.
 Pricing and Capital work on Larkspur Motor Insurance, Claims analytics on Harbourline Motor, and Reinsurance for a
-cedant, Corvane Motor. A variant that isn't written yet (Capital B) is drawn as a room under construction. It borrows its
+cedant, Corvane Motor. All four departments have both variants. It borrows its
 mechanics from `actuarial-excel-trio` (missions, bosses, decision cards, habits, a review gate, an office
 page) and adapts them to this repo, where the tracks are different roles rather than a ladder.
 

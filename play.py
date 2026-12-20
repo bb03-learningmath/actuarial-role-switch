@@ -55,7 +55,8 @@ ROTATIONS = [
     {"key": "claims", "name": "Claims analytics", "folder": "claims-analytics",
      "tracks": {"A": ("A", "claims"), "B": ("B", "claims")}},
     {"key": "reinsurance", "name": "Reinsurance", "folder": "reinsurance", "tracks": {"A": ("A", None), "B": ("B", None)}},
-    {"key": "capital", "name": "Capital", "folder": "capital", "tracks": {"A": ("A_reserve_risk", "checks.capital_A")}},
+    {"key": "capital", "name": "Capital", "folder": "capital", "tracks": {"A": ("A_reserve_risk", "checks.capital_A"),
+                    "B": ("B_internal_model", "checks.capital_B")}},
 ]
 CAREER_TITLES = ["New joiner", "Specialist", "Two-role analyst", "Three-role analyst", "Generalist actuary"]
 RATINGS = ["Developing", "Solid", "Strong", "Exceptional"]

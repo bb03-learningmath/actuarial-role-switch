@@ -8,10 +8,9 @@
    "client": "Larkspur Motor"
   },
   "B": {
-   "title": "being built",
+   "title": "Internal model and stress testing",
    "level": "Advanced",
-   "client": "Larkspur Motor",
-   "building": true
+   "client": "Larkspur Motor"
   }
  },
  "cast": {
@@ -79,7 +78,7 @@
   "min_habits": 0.6
  },
  "signed_off": {
-  "A": "Sam signs off the core rotation. Capital Advanced is still being built; its room opens when it's ready.",
+  "A": "Sam signs off the core rotation: Capital Advanced (internal model and stress testing) is now open.",
   "B": "Sam signs your rotation form: Capital stamped in your passport."
  },
  "problems": [
@@ -537,6 +536,519 @@
       "ruth: Alan read it twice and asked a good question. That's the best outcome there is.",
       "kenji: And the tail paragraph is fair to the reserving team. Thank you."
      ]
+    }
+   ]
+  },
+  {
+   "id": "B1",
+   "letter": "B",
+   "n": 1,
+   "title": "Premium risk",
+   "intro": [
+    "sam: Ruth wants an internal model for the ORSA. First block: premium risk on next year's business.",
+    "ruth: I'll compare whatever you give me with last year's standard-formula figure. Make it defensible."
+   ],
+   "missions": [
+    {
+     "id": "B1.1",
+     "title": "The building blocks",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Python::imports|lognormal|Pareto|expected losses"
+     ],
+     "ask": "Lognormal parameters from a mean and CV, the capped Pareto mean, and expected losses by line.",
+     "how": [
+      "Method of moments for the lognormal.",
+      "Everything from the business plan file."
+     ]
+    },
+    {
+     "id": "B1.2",
+     "title": "Simulate a year",
+     "from": "sam",
+     "xp": 30,
+     "checks": [
+      "Python::rows|total =|seed"
+     ],
+     "ask": "Ten thousand years of attritional OD, attritional TPBI and large losses, seeded.",
+     "how": [
+      "One frequency and one severity multiplier per year, shared by both lines.",
+      "np.random.default_rng(seed)."
+     ]
+    },
+    {
+     "id": "B1.3",
+     "title": "Does it hold up?",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Python::summarise|mean|sd|p95|p995"
+     ],
+     "ask": "Summary statistics within tolerance of a large reference run, with and without parameter uncertainty.",
+     "how": [
+      "The checker re-runs your function with more years."
+     ]
+    },
+    {
+     "id": "B1.4",
+     "title": "Expected losses",
+     "from": "ruth",
+     "xp": 15,
+     "checks": [
+      "Results: expected losses"
+     ],
+     "ask": "Expected losses by line and the loss ratio as live formulas.",
+     "how": [
+      "Look values up by item and line."
+     ]
+    },
+    {
+     "id": "B1.5",
+     "title": "Paste the summary",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Results: simulation summary"
+     ],
+     "ask": "Your simulation statistics on the Results sheet, compared with the expected figures.",
+     "how": [
+      "Paste values from your seeded run."
+     ]
+    },
+    {
+     "id": "BOSS-B1",
+     "title": "BOSS: Capital against what?",
+     "from": "ruth",
+     "xp": 60,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Put a premium risk capital number on it, and tell me what you measured it against.\"",
+     "how": [
+      "Capital_Basis, Prem_Capital and the assumption on Results.",
+      "Every check in python check.py capital B 1 has to pass."
+     ],
+     "story": [
+      "ruth: A number with a stated basis. Now I can put it next to last year's.",
+      "sam: And you can say why parameter risk doesn't shrink as the book grows. That's the insight."
+     ],
+     "card": {
+      "title": "Premium risk capital is the 1-in-200 loss minus...",
+      "text": "Two common reference points for the unexpected part of next year's losses.",
+      "options": [
+       {
+        "label": "The expected loss",
+        "match": "label:^Capital_Basis = Expected loss"
+       },
+       {
+        "label": "The premium left after expenses",
+        "match": "label:^Capital_Basis = Premium net of expenses"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "letter": "B",
+   "n": 2,
+   "title": "Cat risk",
+   "intro": [
+    "sam: Next block: hail and flood. An event set, a Poisson count per event, and uncertainty on each loss.",
+    "kenji: Paste the simulations in, and build the table with formulas, so we can check it ourselves."
+   ],
+   "missions": [
+    {
+     "id": "B2.1",
+     "title": "The event set",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Python::imports|beta parameters|^AAL"
+     ],
+     "ask": "Beta parameters for every event and the average annual loss in theory.",
+     "how": [
+      "Mean and SD to beta shape parameters on [0, max loss]."
+     ]
+    },
+    {
+     "id": "B2.2",
+     "title": "Simulate the years",
+     "from": "sam",
+     "xp": 30,
+     "checks": [
+      "Python::rows|max_event|no events|seed"
+     ],
+     "ask": "Ten thousand years: the year's total and its largest single event.",
+     "how": [
+      "A Poisson count per event, then a beta loss for each occurrence."
+     ]
+    },
+    {
+     "id": "B2.3",
+     "title": "Exceedance curves",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Python::ep_table|simulated AAL|OEP_|AEP_"
+     ],
+     "ask": "OEP and AEP at the return periods in the brief, within tolerance.",
+     "how": [
+      "np.percentile at 1 - 1/RP."
+     ]
+    },
+    {
+     "id": "B2.4",
+     "title": "Paste and rebuild",
+     "from": "kenji",
+     "xp": 20,
+     "checks": [
+      "Sims sheet",
+      "EP sheet::AAL|OEP and AEP"
+     ],
+     "ask": "The simulations pasted in, and the EP table rebuilt with formulas.",
+     "how": [
+      "PERCENTILE.INC on the pasted columns."
+     ]
+    },
+    {
+     "id": "BOSS-B2",
+     "title": "BOSS: Which curve for capital?",
+     "from": "sam",
+     "xp": 60,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"There are two candidates. Pick the one that belongs in a one-year capital requirement, say why, and net off what's already in the plan.\"",
+     "how": [
+      "Cat_Basis, Cat_1in200, Cat_Capital, the historical return periods, the assumption and the cat load comment.",
+      "Every check in python check.py capital B 2 has to pass."
+     ],
+     "story": [
+      "sam: The right curve, the cat load netted off, and last year's storms put in context.",
+      "kenji: And I can recompute the table from the pasted sims. Thank you."
+     ],
+     "card": {
+      "title": "Cat capital at 1-in-200 on...",
+      "text": "OEP is the largest single event in a year; AEP is the year's total.",
+      "options": [
+       {
+        "label": "AEP: the year's total cat loss",
+        "match": "label:^Cat_Basis = AEP"
+       },
+       {
+        "label": "OEP: the largest single event",
+        "match": "label:^Cat_Basis = OEP"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "letter": "B",
+   "n": 3,
+   "title": "Aggregation",
+   "intro": [
+    "sam: Three risks, one number. Var-covar first, then a copula, and an honest comparison.",
+    "ruth: And a total SCR for the dashboard, including the risks we haven't modelled."
+   ],
+   "missions": [
+    {
+     "id": "B3.1",
+     "title": "The correlation matrix",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Python::imports|correlation matrix|var_covar"
+     ],
+     "ask": "The proposed correlations as a matrix, and the var-covar diversified capital.",
+     "how": [
+      "Order: reserve, premium, cat.",
+      "sqrt(c' R c)."
+     ]
+    },
+    {
+     "id": "B3.2",
+     "title": "A Gaussian copula",
+     "from": "sam",
+     "xp": 30,
+     "checks": [
+      "Python::rows|total =|seed|summarise_joint|sum_standalone|diversified|p90|realised"
+     ],
+     "ask": "Joint simulations that keep each risk's own distribution and the proposed dependence.",
+     "how": [
+      "Correlated normals, then ranks into each marginal.",
+      "Cholesky from numpy."
+     ]
+    },
+    {
+     "id": "B3.3",
+     "title": "Var-covar in Excel",
+     "from": "ruth",
+     "xp": 20,
+     "checks": [
+      "VarCovar"
+     ],
+     "ask": "Sum of stand-alones, diversified capital, the benefit, and the independent case, as formulas.",
+     "how": [
+      "MMULT, or write the terms out."
+     ]
+    },
+    {
+     "id": "B3.4",
+     "title": "Copula results",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Copula"
+     ],
+     "ask": "Your copula run pasted in, compared with var-covar.",
+     "how": [
+      "Method_Diff: copula minus var-covar."
+     ]
+    },
+    {
+     "id": "BOSS-B3",
+     "title": "BOSS: Where do the other risks go?",
+     "from": "ruth",
+     "xp": 60,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Market, counterparty and operational risk aren't modelled. Decide how they enter the total SCR, and write down why.\"",
+     "how": [
+      "Other_Treatment, SCR_Total, the assumption and the explanation of the difference.",
+      "Every check in python check.py capital B 3 has to pass."
+     ],
+     "story": [
+      "ruth: A total SCR, and I know exactly what's in it. That's the dashboard's headline.",
+      "sam: And you explained why the two methods differ, not just that they do."
+     ],
+     "card": {
+      "title": "Unmodelled risks enter the SCR...",
+      "text": "No internal model for market, counterparty or operational risk: how do they join?",
+      "options": [
+       {
+        "label": "Added on, with no diversification credit",
+        "match": "label:^Other_Treatment = Add on"
+       },
+       {
+        "label": "Aggregated with an assumed correlation",
+        "match": "label:^Other_Treatment = Aggregate"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "letter": "B",
+   "n": 4,
+   "title": "Stress tests",
+   "intro": [
+    "sam: The appetite statement says the solvency ratio stays above 150% after a 1-in-10 year event. Let's test it.",
+    "ruth: Five points of inflation, fine. For how long, though?"
+   ],
+   "missions": [
+    {
+     "id": "B4.1",
+     "title": "Inflation shock",
+     "from": "sam",
+     "xp": 20,
+     "checks": [
+      "Scenarios::^S1_"
+     ],
+     "ask": "Loss, own funds, solvency ratio, RAG and return period for the inflation scenario.",
+     "how": [
+      "The reserve pays out over several years: inflation hits each year's payments."
+     ]
+    },
+    {
+     "id": "B4.2",
+     "title": "Cat and combined",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Scenarios::^S2_|^S3_"
+     ],
+     "ask": "The same for the largest flood and for the combined scenario.",
+     "how": [
+      "Return periods from your P3 joint distribution."
+     ]
+    },
+    {
+     "id": "B4.3",
+     "title": "Reverse stress",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Reverse stress test::RS_"
+     ],
+     "ask": "The loss that takes the ratio to exactly 150%, and how likely it is.",
+     "how": [
+      "Goal Seek, or solve it directly."
+     ]
+    },
+    {
+     "id": "B4.4",
+     "title": "The grid and the story",
+     "from": "ruth",
+     "xp": 20,
+     "checks": [
+      "Reverse stress test::grid|narrative"
+     ],
+     "ask": "A grid of cat loss against reserve deterioration, and a plain-words narrative.",
+     "how": [
+      "A two-way Data Table fits this exactly."
+     ]
+    },
+    {
+     "id": "BOSS-B4",
+     "title": "BOSS: Five points for how long?",
+     "from": "ruth",
+     "xp": 60,
+     "boss": true,
+     "scene": "office",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Claims inflation runs 5 points above plan. A one-off, or year after year?\" Pick a reading, and say why.",
+     "how": [
+      "Infl_Basis and the inflation assumption on Scenarios.",
+      "Every check in python check.py capital B 4 has to pass."
+     ],
+     "story": [
+      "ruth: Now I know which scenario actually threatens the appetite, and how close we are.",
+      "sam: The reverse stress is the page the regulator will read first."
+     ],
+     "card": {
+      "title": "Five points of extra inflation...",
+      "text": "A single jump in the cost level, or an extra five points every year the claims are open?",
+      "options": [
+       {
+        "label": "A one-off 5% step",
+        "match": "label:^Infl_Basis = One-off"
+       },
+       {
+        "label": "5 points a year, compounding",
+        "match": "label:^Infl_Basis = 5 points a year"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "letter": "B",
+   "n": 5,
+   "title": "ORSA dashboard",
+   "intro": [
+    "ruth: One page for the board: own funds, SCR, the ratio, and what a bad year does to it.",
+    "sam: Then you'll rehearse it with Ruth. She will push."
+   ],
+   "missions": [
+    {
+     "id": "B5.1",
+     "title": "Headline numbers",
+     "from": "ruth",
+     "xp": 25,
+     "checks": [
+      "Headline numbers"
+     ],
+     "ask": "Own funds, SCR, the ratio now and projected, and after a 1-in-10 year event.",
+     "how": [
+      "Everything linked to P3 and P4."
+     ]
+    },
+    {
+     "id": "B5.2",
+     "title": "Against appetite",
+     "from": "ruth",
+     "xp": 15,
+     "checks": [
+      "Appetite RAG"
+     ],
+     "ask": "Red, amber and green against the appetite statement, as formulas.",
+     "how": [
+      "IF on the thresholds in Inputs."
+     ]
+    },
+    {
+     "id": "B5.3",
+     "title": "Breakdown and sensitivity",
+     "from": "sam",
+     "xp": 25,
+     "checks": [
+      "Risk breakdown",
+      "Correlation sensitivity"
+     ],
+     "ask": "Stand-alone, diversification and other risks adding up to the SCR, and how the ratio moves with the correlations.",
+     "how": [
+      "Proposed, half and independent."
+     ]
+    },
+    {
+     "id": "B5.4",
+     "title": "One page",
+     "from": "sam",
+     "xp": 15,
+     "checks": [
+      "One page"
+     ],
+     "ask": "A chart, conditional formatting, and a printout that fits on a page.",
+     "how": [
+      "Page Layout > Fit to 1 page."
+     ]
+    },
+    {
+     "id": "BOSS-B5",
+     "title": "BOSS: What is 'a 1-in-10 year event'?",
+     "from": "ruth",
+     "xp": 70,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"'A 1-in-10 year event' was the board's wording, and nobody wrote down what it means. Pick a reading, say why, and make the dashboard follow it.\"",
+     "how": [
+      "Basis_1in10, the assumption and your message for Ruth.",
+      "Every check in python check.py capital B 5 has to pass. Then say 'role-play capital B 5'."
+     ],
+     "story": [
+      "ruth: One page, a reading of our own appetite I can defend, and a clear message. The board will get it.",
+      "sam: Now rehearse it with her. She won't make it easy."
+     ],
+     "card": {
+      "title": "'A 1-in-10 year event' means...",
+      "text": "The board never defined it. Which reading does the dashboard follow?",
+      "options": [
+       {
+        "label": "A combined 1-in-10 year across all risks",
+        "match": "label:^Basis_1in10 = Combined"
+       },
+       {
+        "label": "Each risk's 1-in-10, added up",
+        "match": "label:^Basis_1in10 = Sum of stand-alone"
+       },
+       {
+        "label": "A 1-in-10 cat event only",
+        "match": "label:^Basis_1in10 = Cat 1-in-10"
+       }
+      ]
+     }
     }
    ]
   }

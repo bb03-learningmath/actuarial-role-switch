@@ -39,7 +39,7 @@ python data/generate.py
 python play.py
 ```
 
-`play.py` turns the tracks into one placement in an office building, one floor per department. Each department is a **rotation** with a **Core (A)** and an **Advanced (B)** variant: B opens when A's review passes, and passing B stamps your passport. You start on the ground floor and work up: **Pricing → Claims analytics → Reinsurance → Capital**. Signing off a department's Core (A) also opens the next department's Core, so you can leave an Advanced variant for later. Capital Advanced is still being built and shows as a locked room. In each variant, every problem is split into short **missions** that end in a **boss** (the brief's real deliverable), and you earn XP and ranks as you go. It runs the same checker as `check.py`, so nothing about the work changes: you still build in `starter.xlsx` / `starter.py` / `memo.md`.
+`play.py` turns the tracks into one placement in an office building, one floor per department. Each department is a **rotation** with a **Core (A)** and an **Advanced (B)** variant: B opens when A's review passes, and passing B stamps your passport. You start on the ground floor and work up: **Pricing → Claims analytics → Reinsurance → Capital**. Signing off a department's Core (A) also opens the next department's Core, so you can leave an Advanced variant for later. In each variant, every problem is split into short **missions** that end in a **boss** (the brief's real deliverable), and you earn XP and ranks as you go. It runs the same checker as `check.py`, so nothing about the work changes: you still build in `starter.xlsx` / `starter.py` / `memo.md`.
 
 - **Missions** are checker sections in bite-sized order, each an email from someone on the engagement. Run `python play.py` after every save; it pays XP for anything newly passing and tells you what's next.
 - **Bosses** need every check to pass, plus a **decision card** for the brief's deliberate ambiguity (`python play.py card`). Every option is defensible; the only wrong move is a workbook that disagrees with your call.
@@ -78,4 +78,4 @@ play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py dra
 */game.json one per department: missions, cast, cards, ranks
 ```
 
-Maintainers: `python tools/build_pricing_A.py` rebuilds and recalculates the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files. The same applies to `python tools/build_capital_A.py` and `python tools/build_capital_B.py`.
+Maintainers: `python tools/build_pricing_A.py` (and `build_pricing_B.py`) rebuilds and recalculates the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files. The same applies to `python tools/build_capital_A.py` and `python tools/build_capital_B.py`.
