@@ -86,3 +86,24 @@ The rate level before the first listed change is the base, index 1.000.
 acquisition costs (% of premium), fixed general expense ratio, ULAE as % of
 loss, profit and contingencies, cat load, and rates-in-effect and policy-term
 lengths in months.
+
+## Pricing track B additions
+
+### rating_plan.csv: Larkspur's current rating plan (effective 1 Jan 2026)
+`factor, level, low, high, value, effective_date`. Premium = BASE × AGE_BAND × TERRITORY × VEHICLE_GROUP relativities. `low`/`high` give the age range of each band (65+ runs to 99) and the vehicle group number. The BASE row is the 2026 base rate, which includes every rate change up to and including +2.5% on 1 Jan 2026. Written premium in the policy files equals plan premium × an underwriting adjustment of about ±4%, pro-rated for cancellations.
+
+### policy_features.csv: extra rating fields, one row per policy in policies.csv
+| column | meaning |
+|---|---|
+| ncd_years | years of no-claims discount, 0-9 (9 = 9 or more) |
+| annual_mileage | declared annual mileage, nearest 500 (1,000-30,000) |
+| payment_frequency | `Annual` or `Monthly` |
+| vehicle_age | years, 0-15 |
+| gender | `M` / `F`: **held for monitoring only; cannot be used to price** (UK/EU gender ruling, 2012) |
+
+### holdout_policies_2026.csv and holdout_claims_2026.csv: the AY2026 holdout extract
+Sent separately from the modelling extract. Valued at **31 Dec 2026**.
+- **holdout_policies_2026.csv**: every policy **in force during 2026**. That means 2025-written policies (same rows as in policies.csv, plus their features) and new business written in 2026 (`P036001` onwards, priced on the 2026 plan). Columns: policies.csv columns + policy_features.csv columns.
+- **holdout_claims_2026.csv**: non-cat claims with a **loss date in 2026**, reported by 31 Dec 2026: `claim_id` (`H...`), `policy_id, line, loss_date, report_date, paid_to_date, case_reserve, incurred, status, large_loss_flag`. There were no catastrophe events in 2026.
+
+The 2026 claims on 2025-written policies come from the same simulation as claims.csv. They are the claims that happened after the first extract's cutoff, so the two extracts are one consistent history.

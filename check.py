@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-TRACKS = {("pricing", "A"): "checks.pricing_A"}
+TRACKS = {("pricing", "A"): "checks.pricing_A", ("pricing", "B"): "checks.pricing_B"}
 
 
 def main() -> int:

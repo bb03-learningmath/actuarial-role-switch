@@ -4,7 +4,7 @@ Practice tracks for moving into an actuarial role. Four role tracks share one sy
 
 | Track | Status |
 |---|---|
-| [`pricing/`](pricing/README.md) | **A: Rate indication**, 5 problems |
+| [`pricing/`](pricing/README.md) | **A: Rate indication**, 5 problems · **B: GLM rating plan and rate change**, 5 problems |
 | `reinsurance/` | not yet built |
 | `capital/` | not yet built |
 | `claims-analytics/` | not yet built |
@@ -69,4 +69,4 @@ play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py dra
 */game.json one per rotation: missions, cast, cards, ranks
 ```
 
-Maintainers: `python tools/build_pricing_A.py` rebuilds and recalculates the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files.
+Maintainers: `python tools/build_pricing_A.py` (and `build_pricing_B.py`) rebuild and recalculate the solution workbooks (needs LibreOffice). Add `--starters` only if you mean to overwrite the starter files.
