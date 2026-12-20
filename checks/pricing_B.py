@@ -618,3 +618,22 @@ def run(n: int, solution=False, xlsx=None, py=None) -> int:
     if n == 5 and out == 0:
         print("Then say 'role-play pricing B 5' to face Larkspur's head of distribution.")
     return out
+
+
+def collect(n: int, solution=False, xlsx=None, py=None) -> Report:
+    """Run the checks without printing; play.py reads rep.results."""
+    folder, x, p = paths(n, solution, xlsx, py)
+    rep = Report(f"pricing B / problem {n}", f"review pricing B {n}", quiet=True)
+    if n == 1:
+        check_p1(rep, x, p)
+    elif n == 2:
+        check_p2(rep, x, p)
+    elif n == 3:
+        check_p3(rep, x, p)
+    elif n == 4:
+        check_p4(rep, x, p)
+    elif n == 5:
+        check_p5(rep, Path(py) if py else (folder / "solutions" / "memo.md" if solution else folder / "memo.md"))
+    else:
+        raise KeyError(n)
+    return rep
