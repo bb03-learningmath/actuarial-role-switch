@@ -1,6 +1,8 @@
 # Game design
 
-`python play.py` turns the role tracks into one placement at Larkspur Motor Insurance. It borrows its
+`python play.py` turns the role tracks into one placement: an office building with one floor per department. Pricing
+works on Larkspur Motor Insurance; Reinsurance works for a cedant, Corvane Motor. Claims analytics and Capital are drawn as
+floors under construction until their tracks exist. It borrows its
 mechanics from `actuarial-excel-trio` (missions, bosses, decision cards, habits, a review gate, an office
 page) and adapts them to this repo, where the tracks are different roles rather than a ladder.
 
@@ -9,10 +11,11 @@ page) and adapts them to this repo, where the tracks are different roles rather 
 | Trio | Here |
 |---|---|
 | Course 0–3, unlocked in order | **Rotations**: Pricing, Claims analytics, Reinsurance, Capital. Switch freely (`play.py switch`); the order isn't a ladder |
+| One course per level | Each department has **Core (A)** and **Advanced (B)**. A is open; B opens when A's review passes; passing the last variant stamps the passport |
 | Ranks per course | Ranks per rotation (`game.json` → `ranks`), one promotion per boss |
 | Career rank | **Career title** from passport stamps: New joiner → Specialist → … → Generalist actuary |
 | `work.xlsx` copied from the starter | You work in `starter.xlsx` / `starter.py` / `memo.md` as before; `redo` restores them from git |
-| Course `check.py` with item results | The existing checker, run quietly: `Report` records `(section, status, label, hint)` |
+| Course `check.py` with item results | The existing checker, run quietly: `Report` records `(section, status, label, hint)`. Reinsurance's `_lib/checker.py` has its own `Report`; `play.py` swaps in a recording subclass |
 | Sam's review | Priya's review by Claude (`pricing/REVIEW.md`); `play.py rate N ready/edits/notyet` records its Status |
 | Inspections (new data on a finished model) | Not yet. They need variant data from a **new** generator script with its own seed (see CLAUDE.md) |
 
@@ -30,7 +33,8 @@ cleanly. Missions are paid in any order; the one shown is the first not done. WA
 ## Bosses, cards, habits
 
 - The boss is done when every check passes, the decision card is answered and the workbook agrees with
-  the card (`text:`, `num:lo:hi`, `date:YYYY-MM-DD`, or `other`). Cards follow the trio's rule: every option
+  the card (`text:`, `num:lo:hi`, `num:other`, `date:YYYY-MM-DD`, or `label:REGEX`, matched against the
+  checker's result labels, which is how the Reinsurance cards read the learner's choice). Cards follow the trio's rule: every option
   is defensible.
 - **First try**: the boss passes on the first check after it was shown. Clearing the last mission and the
   boss in the same run counts.
@@ -44,15 +48,29 @@ Redo clears pay nothing but count in the next review.
 
 ## Review (sign-off)
 
-Per problem: 2 first try, 1 no hints, 1 per habit (6), plus Priya's Status if recorded (ready 2, edits 1,
+`python play.py review` scores the active variant. Per problem: 2 first try, 1 no hints, 1 per habit (6), plus Priya's Status if recorded (ready 2, edits 1,
 not yet 0, out of 2). Fraction → Exceptional 85%+, Strong 65%+, Solid 43%+, else Developing. Pass bar in
 `game.json` → `pass`. Below it, a development plan names the two weakest problems.
+
+## Office and comics
+
+`office.py` draws `office.html` after every run: the building (floors, Core/Advanced rooms, a lift with
+your pin), the current floor plan (one desk per problem), missions, KPI scorecard, staff ID, stickers,
+passport, inbox with a mood portrait, the latest comic and an audit desk. Comic strips are saved in
+`progress.json` when a problem starts, when a boss clears and at each sign-off; `gallery.html` shows them all.
+Strip lines come from `game.json` (`intro`, the boss `scene`/`story`), so they must not quote numbers from `solutions/`.
+
+## Demo videos
+
+`media/demo_pricing.mp4` and `media/demo_reinsurance.mp4` (20 s each) replay real `play.py` output and
+office snapshots from a scripted playthrough on the model answers in a scratch clone.
 
 ## Adding a rotation
 
 1. Build the track and its checker as usual (`checks/<track>_<letter>.py` with `collect(n)` returning a quiet
    `Report`, like `checks/pricing_A.collect`).
-2. Add it to `ROTATIONS` in `play.py` (`tracks: {letter: (folder, module)}`).
-3. Write `<track>/game.json` (copy `pricing/game.json`): cast, ranks, and missions whose specs match the
+2. Add it to `ROTATIONS` in `play.py` (`tracks: {letter: (folder, module)}`; module `None` means a
+   `<track>/<letter>/_lib/checker.py` like Reinsurance's).
+3. Write `<track>/game.json` (copy `pricing/game.json`): `variants`, cast (with `looks` for the portraits), ranks, and problems with `letter`, whose missions whose specs match the
    checker's section names. Run every problem's solution through `play.py` in a scratch clone to confirm
    each mission can complete.

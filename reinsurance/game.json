@@ -1,0 +1,937 @@
+{
+ "rotation": "Reinsurance",
+ "client": "Corvane Motor",
+ "variants": {
+  "A": {
+   "title": "Treaty mechanics and burning cost",
+   "level": "Core",
+   "client": "Corvane Motor (cedant)"
+  },
+  "B": {
+   "title": "Simulation pricing and programme design",
+   "level": "Advanced",
+   "client": "Corvane Motor (cedant)"
+  }
+ },
+ "cast": {
+  "hannah": "Hannah Okafor, Manager, Reinsurance Advisory",
+  "martin": "Martin Ellery, CFO (Corvane Motor)",
+  "broker": "Owen Hale, Corvane's placing broker",
+  "halden": "Ines Varga, underwriter at Halden Re (lead reinsurer)"
+ },
+ "looks": {
+  "hannah": [
+   "#7a4b32",
+   "#1b1b1b",
+   "#b07d00",
+   "curly",
+   []
+  ],
+  "martin": [
+   "#efc9a8",
+   "#8b8b8b",
+   "#1f4e79",
+   "side",
+   [
+    "glasses"
+   ]
+  ],
+  "broker": [
+   "#d9a77f",
+   "#2b2118",
+   "#5d6877",
+   "crop",
+   []
+  ],
+  "halden": [
+   "#c68a62",
+   "#4a2c1a",
+   "#6b4fb3",
+   "bob",
+   [
+    "glasses"
+   ]
+  ]
+ },
+ "reviewer": "hannah",
+ "ranks": [
+  "Graduate (day one)",
+  "Graduate",
+  "Analyst",
+  "Analyst II",
+  "Senior Analyst",
+  "Associate",
+  "Associate II",
+  "Senior Associate",
+  "Assistant Manager",
+  "Manager-designate",
+  "Treaty lead on Corvane"
+ ],
+ "habit_gate": 2,
+ "xp": {
+  "first_try": 25,
+  "unaided": 15,
+  "card": 10
+ },
+ "pass": {
+  "min_rating": "Solid",
+  "min_habits": 0.6
+ },
+ "signed_off": {
+  "A": "Hannah signs off the core rotation: Reinsurance Advanced (simulation and programme design) is now open.",
+  "B": "Hannah signs your rotation form: Reinsurance stamped in your passport. Run python play.py switch."
+ },
+ "problems": [
+  {
+   "id": "A1",
+   "letter": "A",
+   "n": 1,
+   "title": "As-if large losses",
+   "intro": [
+    "hannah: Happy new year! Straight in, I'm afraid. Corvane's XoL terms have to be firm by the end of the month.",
+    "broker: The lead reinsurer will price off the large-loss listing. Every loss at or above 250k, valued at 31 Dec 2025."
+   ],
+   "missions": [
+    {
+     "id": "A1.1",
+     "title": "Quarter keys",
+     "from": "hannah",
+     "xp": 10,
+     "checks": [
+      "Listing columns::loss_quarter"
+     ],
+     "ask": "Give every loss a quarter key from its loss date, in the same text format as the index.",
+     "how": [
+      "loss_quarter on the Listing sheet, e.g. 2019Q3.",
+      "Set TargetQuarter on Inputs first."
+     ]
+    },
+    {
+     "id": "A1.2",
+     "title": "As-if every loss",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Listing columns"
+     ],
+     "ask": "Bring every loss up to 2026 cost levels with the claims inflation index.",
+     "how": [
+      "index at loss, index at target, trend factor, as-if incurred.",
+      "INDEX/MATCH or XLOOKUP on named ranges."
+     ]
+    },
+    {
+     "id": "A1.3",
+     "title": "Named answers",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Named answers"
+     ],
+     "ask": "Totals, the average uplift, and how many losses now go through £1m.",
+     "how": [
+      "P1_* cells. Weighted average, not the average of the factor column."
+     ]
+    },
+    {
+     "id": "A1.4",
+     "title": "pandas cross-check",
+     "from": "broker",
+     "xp": 20,
+     "checks": [
+      "Python"
+     ],
+     "ask": "The same listing in pandas, tied to your Excel total to the pound.",
+     "how": [
+      "quarter_key, as_if_listing, summary in starter.py.",
+      "merge(how=\"left\") and check the row count."
+     ]
+    },
+    {
+     "id": "BOSS-A1",
+     "title": "BOSS: What does '2026 levels' mean?",
+     "from": "hannah",
+     "xp": 50,
+     "boss": true,
+     "scene": "desk",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"2026 levels\" is my phrase, not a technical one. Decide what it means for this treaty, and tell me which quarter you used and why.",
+     "how": [
+      "TargetQuarter and the note in Inputs!B7, plus reply.md.",
+      "Every check in python check.py reinsurance A 1 has to pass."
+     ],
+     "card": {
+      "title": "A cost level for a 2026 treaty",
+      "text": "Losses under the treaty occur all through 2026. Which quarter represents them?",
+      "options": [
+       {
+        "label": "Treaty inception: 2026Q1",
+        "match": "label:^TargetQuarter = 2026Q1"
+       },
+       {
+        "label": "The average loss date: 2026Q3",
+        "match": "label:^TargetQuarter = 2026Q3"
+       },
+       {
+        "label": "Another 2026 quarter, with a reason",
+        "match": "label:^TargetQuarter = 2026Q[24]"
+       }
+      ]
+     },
+     "story": [
+      "hannah: Every loss at 2026 money and a reason I can repeat to the underwriter. Good.",
+      "broker: And the pandas total ties to the pound. That saves us a call."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A2",
+   "letter": "A",
+   "n": 2,
+   "title": "Apply the programme",
+   "intro": [
+    "martin: My finance team want to see what the 2026 programme would have done to every claim since 2019.",
+    "hannah: Gross must equal net plus ceded, claim by claim and in total. If it doesn't tie, we lose credibility on everything else."
+   ],
+   "missions": [
+    {
+     "id": "A2.1",
+     "title": "The worked sample",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Sample sheet"
+     ],
+     "ask": "A small worked sample in Excel with MIN/MAX layer formulas Martin's team can follow. Keep the broker's three test rows.",
+     "how": [
+      "qs_ceded, l1_ceded, l2_ceded, net_retained, row check.",
+      "Named inputs, no hard-coded programme numbers."
+     ]
+    },
+    {
+     "id": "A2.2",
+     "title": "The split",
+     "from": "martin",
+     "xp": 15,
+     "checks": [
+      "Answers"
+     ],
+     "ask": "Totals for gross, QS, each layer and net, with a tie-out.",
+     "how": [
+      "P2_Total_* and P2_TieOut."
+     ]
+    },
+    {
+     "id": "A2.3",
+     "title": "All claims in Python",
+     "from": "hannah",
+     "xp": 25,
+     "checks": [
+      "Python"
+     ],
+     "ask": "Every claim through the programme in pandas, on both bases.",
+     "how": [
+      "layer(), apply_programme() in starter.py.",
+      ".clip and groupby().transform(\"sum\")."
+     ]
+    },
+    {
+     "id": "BOSS-A2",
+     "title": "BOSS: What is 'a Loss'?",
+     "from": "hannah",
+     "xp": 50,
+     "boss": true,
+     "scene": "office",
+     "checks": [
+      "*"
+     ],
+     "ask": "The wording with the definition of Loss hasn't arrived. Decide how you apply the layers, and tell me how much it matters.",
+     "how": [
+      "P2_Basis and its note, plus reply.md.",
+      "Every check in python check.py reinsurance A 2 has to pass."
+     ],
+     "card": {
+      "title": "Each and every Loss",
+      "text": "An accident can produce an OD claim and one or two injury claims. Does the XoL apply per claim or per accident?",
+      "options": [
+       {
+        "label": "Per accident (occurrence): sum the claims first",
+        "match": "label:P2_Basis = OCCURRENCE"
+       },
+       {
+        "label": "Per claim: each claim on its own",
+        "match": "label:P2_Basis = CLAIM"
+       }
+      ]
+     },
+     "story": [
+      "martin: My team reconciled it to the pound. And now I know what the definition of Loss is worth.",
+      "hannah: Chase the wording, but we're not guessing any more."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A3",
+   "letter": "A",
+   "n": 3,
+   "title": "Reinstatements",
+   "intro": [
+    "hannah: Martin's team were surprised that recovering money from Layer 1 can cost Corvane money.",
+    "broker: Stress tests for the Layer 1 discussion: S1 two full losses, S2 four losses, S3 a single full loss on 1 December."
+   ],
+   "missions": [
+    {
+     "id": "A3.1",
+     "title": "The aggregate limit",
+     "from": "hannah",
+     "xp": 10,
+     "checks": [
+      "Layer terms::P3_AAL"
+     ],
+     "ask": "Work out the annual aggregate limit from the slip.",
+     "how": [
+      "P3_AAL on the Layer sheet."
+     ]
+    },
+    {
+     "id": "A3.2",
+     "title": "Losses sheet",
+     "from": "hannah",
+     "xp": 25,
+     "checks": [
+      "Losses sheet"
+     ],
+     "ask": "Layer loss, cumulative before, recovered after the AAL, and reinstatement premium, row by row.",
+     "how": [
+      "A running total by period: SUMIFS over an expanding range."
+     ]
+    },
+    {
+     "id": "A3.3",
+     "title": "Summaries",
+     "from": "martin",
+     "xp": 20,
+     "checks": [
+      "Summary by period"
+     ],
+     "ask": "For each year and each stress test: what the reinsurer pays, what it doesn't, and the reinstatement premium.",
+     "how": [
+      "P3_* cells for 2019-2025 and S1-S3."
+     ]
+    },
+    {
+     "id": "A3.4",
+     "title": "Reusable in pandas",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Python"
+     ],
+     "ask": "The same mechanics in pandas, so we can reuse it for other clients.",
+     "how": [
+      "groupby().cumsum()."
+     ]
+    },
+    {
+     "id": "BOSS-A3",
+     "title": "BOSS: Pro rata to what?",
+     "from": "hannah",
+     "xp": 55,
+     "boss": true,
+     "scene": "meeting",
+     "checks": [
+      "*"
+     ],
+     "ask": "The slip says '1st @ 100%, 2nd @ 50%' and nothing else. Pick a reading, state it, and tell me what the other one does to S3.",
+     "how": [
+      "RIP_Basis and its note, plus reply.md.",
+      "Every check in python check.py reinsurance A 3 has to pass."
+     ],
+     "card": {
+      "title": "Reinstatement premium",
+      "text": "Pro rata to the amount reinstated only, or to amount and time?",
+      "options": [
+       {
+        "label": "Amount only",
+        "match": "label:RIP_Basis = AMOUNT \\("
+       },
+       {
+        "label": "Amount and time",
+        "match": "label:RIP_Basis = AMOUNT_TIME"
+       }
+      ]
+     },
+     "story": [
+      "martin: So a recovery buys back the cover, and that costs money. My team can accrue for that.",
+      "hannah: Three lines a non-specialist can read. That's the hard part, and you did it."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A4",
+   "letter": "A",
+   "n": 4,
+   "title": "Burning cost",
+   "intro": [
+    "hannah: The lead reinsurer wants £1.35m for Layer 1. Martin wants to know before tomorrow's call whether that's fair.",
+    "martin: 2020 was lockdown, nobody was driving. Surely that year shouldn't count."
+   ],
+   "missions": [
+    {
+     "id": "A4.1",
+     "title": "Inflation switch",
+     "from": "hannah",
+     "xp": 15,
+     "checks": [
+      "Scenario wiring"
+     ],
+     "ask": "A Low/Base/High switch for 2026 claims inflation that drives the index.",
+     "how": [
+      "InflScenario dropdown, index quarters as formulas."
+     ]
+    },
+    {
+     "id": "A4.2",
+     "title": "Years table",
+     "from": "hannah",
+     "xp": 25,
+     "checks": [
+      "Years table"
+     ],
+     "ask": "On-level the GNPI, develop each year's layer loss, cap at the AAL.",
+     "how": [
+      "olf, layer_loss, capped, included flags."
+     ]
+    },
+    {
+     "id": "A4.3",
+     "title": "The technical price",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Pricing answers"
+     ],
+     "ask": "Burning cost rate, expected loss, technical premium, rate on GNPI, ROL, and our price against the quote.",
+     "how": [
+      "Risk load 20% of expected loss; brokerage 10% and expenses 5% of premium."
+     ]
+    },
+    {
+     "id": "A4.4",
+     "title": "Low, Base, High",
+     "from": "martin",
+     "xp": 15,
+     "checks": [
+      "Scenario table"
+     ],
+     "ask": "Show me how sensitive the price is. The underwriter is assuming 10%.",
+     "how": [
+      "Flip the switch, paste values."
+     ]
+    },
+    {
+     "id": "BOSS-A4",
+     "title": "BOSS: Is 2020 in or out?",
+     "from": "martin",
+     "xp": 55,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "Decide whether 2020 belongs in the experience period, defend it, and tell me what the other choice does to the price.",
+     "how": [
+      "Exclude2020 and the note on Scenario, plus reply.md.",
+      "Every check in python check.py reinsurance A 4 has to pass."
+     ],
+     "card": {
+      "title": "The lockdown year",
+      "text": "Is 2020 representative of large-loss experience?",
+      "options": [
+       {
+        "label": "Keep it: seven years, like the underwriter",
+        "match": "label:Exclude2020 = NO"
+       },
+       {
+        "label": "Drop it: lockdown isn't the future",
+        "match": "label:Exclude2020 = YES"
+       }
+      ]
+     },
+     "story": [
+      "martin: So £1.35m isn't out of line, and I know which way 2020 pushes it.",
+      "halden: Your number's close to ours. Let's talk about the loadings, not the losses."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A5",
+   "letter": "A",
+   "n": 5,
+   "title": "Retention options",
+   "intro": [
+    "martin: The board will ask the obvious question: why £1m? Compare £750k and £1.5m with today's £1m.",
+    "hannah: 'Keep everything else the same' is doing a lot of work. Make the call and be honest about it."
+   ],
+   "missions": [
+    {
+     "id": "A5.1",
+     "title": "Three retentions",
+     "from": "hannah",
+     "xp": 30,
+     "checks": [
+      "Options"
+     ],
+     "ask": "For each retention: the limit, the premium, expected recoveries, net loss ratio and a bad year.",
+     "how": [
+      "P5_* cells for 750k, 1000k and 1500k.",
+      "Same loadings as problem 4."
+     ]
+    },
+    {
+     "id": "BOSS-A5",
+     "title": "BOSS: One page for the board",
+     "from": "martin",
+     "xp": 60,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "One page, no jargon. The board are not reinsurance people.",
+     "how": [
+      "cfo_summary.md.",
+      "Every check in python check.py reinsurance A 5 has to pass."
+     ],
+     "card": {
+      "title": "When the retention moves",
+      "text": "Does Layer 1 keep its £2m limit, or does its top stay where Layer 2 starts?",
+      "options": [
+       {
+        "label": "Top stays fixed: no gap or overlap with Layer 2",
+        "match": "label:LayerBasis = FIXED_TOP"
+       },
+       {
+        "label": "Limit stays £2m: the layer slides",
+        "match": "label:LayerBasis = FIXED_LIMIT"
+       }
+      ]
+     },
+     "story": [
+      "martin: My board can read it. That's the first reinsurance page I can say that about.",
+      "hannah: That's the core rotation. Run python play.py review: pass it and programme design opens."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B1",
+   "letter": "B",
+   "n": 1,
+   "title": "Severity curve",
+   "intro": [
+    "hannah: Martin wants help redesigning the programme for 1/1/2027. This time we model it properly.",
+    "halden: Indicative quote attached for two alternative structures. We'll price off our own curve."
+   ],
+   "missions": [
+    {
+     "id": "B1.1",
+     "title": "Fit both curves",
+     "from": "hannah",
+     "xp": 25,
+     "checks": [
+      "Fits"
+     ],
+     "ask": "A Pareto and a lognormal to the as-if large losses above your threshold, with scipy.",
+     "how": [
+      "THRESHOLD, fit_pareto, fit_lognormal in starter.py."
+     ]
+    },
+    {
+     "id": "B1.2",
+     "title": "Goodness of fit",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Goodness"
+     ],
+     "ask": "QQ plots for both, a mean excess plot, log-likelihoods and AIC side by side.",
+     "how": [
+      "Plots go to plots/.",
+      "Compare fitted and observed counts above £2m."
+     ]
+    },
+    {
+     "id": "BOSS-B1",
+     "title": "BOSS: Whose curve is right?",
+     "from": "halden",
+     "xp": 60,
+     "boss": true,
+     "scene": "meeting",
+     "checks": [
+      "*"
+     ],
+     "ask": "Choose one curve and give reasons Halden Re's actuary will accept, not just 'the AIC is lower'.",
+     "how": [
+      "CHOSEN_MODEL in starter.py and reply.md.",
+      "Every check in python check.py reinsurance B 1 has to pass."
+     ],
+     "card": {
+      "title": "One curve for the simulation",
+      "text": "Pareto or lognormal for the large-loss tail?",
+      "options": [
+       {
+        "label": "Pareto: heavier tail, safer for an excess layer",
+        "match": "label:CHOSEN_MODEL = PARETO"
+       },
+       {
+        "label": "Lognormal: fits the body better",
+        "match": "label:CHOSEN_MODEL = LOGNORMAL"
+       }
+      ]
+     },
+     "story": [
+      "halden: Your tail is defensible. We'll argue about the threshold, not the method.",
+      "hannah: That's a curve that stands up. Simulation next."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "letter": "B",
+   "n": 2,
+   "title": "Simulate Layer 1",
+   "intro": [
+    "hannah: Frequency-severity simulation for Layer 1. 100,000 years, seeded, so we can reproduce it.",
+    "martin: I'll see two numbers for the same layer from the same team. The explanation has to be clear."
+   ],
+   "missions": [
+    {
+     "id": "B2.1",
+     "title": "Frequency",
+     "from": "hannah",
+     "xp": 15,
+     "checks": [
+      "Frequency"
+     ],
+     "ask": "Expected losses above £450k in 2026: losses per vehicle-year times plan vehicle-years.",
+     "how": [
+      "Poisson."
+     ]
+    },
+    {
+     "id": "B2.2",
+     "title": "summarise()",
+     "from": "hannah",
+     "xp": 10,
+     "checks": [
+      "summarise"
+     ],
+     "ask": "Mean, standard deviation, probability of attaching and the 1-in-100 from an array of annual losses.",
+     "how": [
+      "ddof=1 for the standard deviation."
+     ]
+    },
+    {
+     "id": "B2.3",
+     "title": "100,000 years",
+     "from": "hannah",
+     "xp": 30,
+     "checks": [
+      "Simulation"
+     ],
+     "ask": "Draw counts, draw Pareto severities, take the QS, put them through the layer, cap at the AAL.",
+     "how": [
+      "numpy.random.default_rng, vectorised: np.repeat and np.bincount.",
+      "Only use the rng you're given."
+     ]
+    },
+    {
+     "id": "BOSS-B2",
+     "title": "BOSS: Two numbers, one layer",
+     "from": "martin",
+     "xp": 60,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "Compare with January's burning cost and explain the gap honestly. Don't just say 'the simulation is better'.",
+     "how": [
+      "EXCLUDE_2025 and reply.md.",
+      "Every check in python check.py reinsurance B 2 has to pass."
+     ],
+     "card": {
+      "title": "A quiet 2025",
+      "text": "Is 2025 a good year, or just not reported yet?",
+      "options": [
+       {
+        "label": "Exclude it: large losses report late",
+        "match": "label:EXCLUDE_2025 = True"
+       },
+       {
+        "label": "Keep it: it's real experience",
+        "match": "label:EXCLUDE_2025 = False"
+       }
+      ]
+     },
+     "story": [
+      "martin: I read the gap explanation twice. First time anyone has explained a burning cost to me properly.",
+      "hannah: Seeded and reproducible. Halden can rerun it if they want to."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "letter": "B",
+   "n": 3,
+   "title": "The cat cover",
+   "intro": [
+    "hannah: The gap in today's programme that nobody talks about: Corvane buys no catastrophe cover.",
+    "halden: Two cat covers quoted. Occurrence 8m xs 3m, or aggregate 10m xs 6m."
+   ],
+   "missions": [
+    {
+     "id": "B3.1",
+     "title": "Simulate cat years",
+     "from": "hannah",
+     "xp": 25,
+     "checks": [
+      "Python functions"
+     ],
+     "ask": "100,000 years of cat events from the event set: gross loss, largest event, and what each cover pays.",
+     "how": [
+      "annual_cat and rp_table in starter.py."
+     ]
+    },
+    {
+     "id": "B3.2",
+     "title": "OEP from the event set",
+     "from": "halden",
+     "xp": 20,
+     "checks": [
+      "Inputs",
+      "Event set"
+     ],
+     "ask": "The occurrence exceedance curve straight from the event set. You'll see why no simulation is needed.",
+     "how": [
+      "Events sheet, columns F to J."
+     ]
+    },
+    {
+     "id": "B3.3",
+     "title": "Return periods",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Return periods"
+     ],
+     "ask": "Return-period table from 2 to 250 years: gross OEP and AEP, and net with no cover, occurrence and aggregate.",
+     "how": [
+      "Tie the simulated OEP back to the event-set OEP."
+     ]
+    },
+    {
+     "id": "B3.4",
+     "title": "Summary",
+     "from": "martin",
+     "xp": 15,
+     "checks": [
+      "Summary"
+     ],
+     "ask": "Expected losses, probability each cover attaches, and the price as a multiple of expected loss.",
+     "how": [
+      "P3_* cells."
+     ]
+    },
+    {
+     "id": "BOSS-B3",
+     "title": "BOSS: Does the QS inure?",
+     "from": "hannah",
+     "xp": 60,
+     "boss": true,
+     "scene": "meeting",
+     "checks": [
+      "*"
+     ],
+     "ask": "The quote is silent on whether the quota share inures. Pick a basis, state it, and tell me what the other reading changes.",
+     "how": [
+      "CatBasis in Inputs!B3 and starter.py, plus reply.md.",
+      "Every check in python check.py reinsurance B 3 has to pass."
+     ],
+     "card": {
+      "title": "£3m of what?",
+      "text": "Does £3m mean £3m of the event, or £3m of Corvane's 80%?",
+      "options": [
+       {
+        "label": "Net: the QS inures, so £3m of Corvane's share",
+        "match": "label:CatBasis = NET"
+       },
+       {
+        "label": "Gross: £3m of the whole event",
+        "match": "label:CatBasis = GROSS"
+       }
+      ]
+     },
+     "story": [
+      "martin: Now I know what a flood year looks like for us, with and without cover.",
+      "halden: For the record, the QS does inure. We'll put it in the wording."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "letter": "B",
+   "n": 4,
+   "title": "Four structures",
+   "intro": [
+    "hannah: Martin has to choose a structure for 2027. Four of them, on one chart.",
+    "martin: My board talks about 'a really bad year'. Show me what that means for each option."
+   ],
+   "missions": [
+    {
+     "id": "B4.1",
+     "title": "Cover functions",
+     "from": "hannah",
+     "xp": 25,
+     "checks": [
+      "Python functions"
+     ],
+     "ask": "xol_cover, net_results and metrics, exact on the four-year test input.",
+     "how": [
+      "Reinstatement premium included."
+     ]
+    },
+    {
+     "id": "B4.2",
+     "title": "Simulate the portfolio",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "simulate_portfolio"
+     ],
+     "ask": "Large losses and cat events in the same simulated years for every structure: common random numbers.",
+     "how": [
+      "plot_frontier writes the PNG."
+     ]
+    },
+    {
+     "id": "B4.3",
+     "title": "Summary sheet",
+     "from": "martin",
+     "xp": 15,
+     "checks": [
+      "Summary sheet"
+     ],
+     "ask": "Paste the simulated summary: premium, recoveries, ceded margin, net result, volatility, 1-in-200, P(loss).",
+     "how": [
+      "Within simulation error is fine."
+     ]
+    },
+    {
+     "id": "B4.4",
+     "title": "The frontier",
+     "from": "hannah",
+     "xp": 20,
+     "checks": [
+      "Your formulas",
+      "Chart"
+     ],
+     "ask": "Ceded margin against volatility, one point per structure, as a native Excel scatter chart.",
+     "how": [
+      "Columns J:M follow VolMeasure.",
+      "Which structure is dominated?"
+     ]
+    },
+    {
+     "id": "BOSS-B4",
+     "title": "BOSS: What is volatility?",
+     "from": "martin",
+     "xp": 60,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "Choose a measure for the y-axis, state why, and tell me whether the answer changes with it.",
+     "how": [
+      "VolMeasure and its note, plus reply.md.",
+      "Every check in python check.py reinsurance B 4 has to pass."
+     ],
+     "card": {
+      "title": "The y-axis",
+      "text": "Standard deviation, or the shortfall in a 1-in-200 year?",
+      "options": [
+       {
+        "label": "Shortfall at 1-in-200: what the board means by 'a really bad year'",
+        "match": "label:VolMeasure = SHORTFALL_200"
+       },
+       {
+        "label": "Standard deviation: symmetric and standard",
+        "match": "label:VolMeasure = STD"
+       }
+      ]
+     },
+     "story": [
+      "martin: One chart, four dots, and I can see which one we shouldn't buy.",
+      "hannah: Now the page for his board. He'll push back on cost."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "letter": "B",
+   "n": 5,
+   "title": "The recommendation",
+   "intro": [
+    "martin: My own instinct: reinsurance is too expensive and we should retain more.",
+    "hannah: Recommendation first, a small table, plain English. Then practise the call with me playing Martin."
+   ],
+   "missions": [
+    {
+     "id": "B5.1",
+     "title": "A first draft",
+     "from": "hannah",
+     "xp": 15,
+     "checks": [
+      "Memo::placeholders|length"
+     ],
+     "ask": "Replace the template in memo.md with a draft of 250-600 words.",
+     "how": [
+      "Recommendation in the first paragraph."
+     ]
+    },
+    {
+     "id": "BOSS-B5",
+     "title": "BOSS: Defend it to Martin",
+     "from": "martin",
+     "xp": 70,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "Which structure we should buy for 2027 and why: what it costs, what it protects us from, what happens if we don't.",
+     "how": [
+      "memo.md with a comparison table and numbers in £.",
+      "Then say 'role-play reinsurance B 5' to Claude and face Martin."
+     ],
+     "story": [
+      "martin: I came in thinking it was too expensive. I'm buying it, and I can tell my board why.",
+      "hannah: That's the rotation. Run python play.py review and I'll do your sign-off."
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -39,17 +39,18 @@ python data/generate.py
 python play.py
 ```
 
-`play.py` turns the tracks into one placement at Larkspur. Each track is a **rotation** (Pricing, Claims analytics, Reinsurance, Capital), each problem is split into short **missions** that end in a **boss** (the brief's real deliverable), and you earn XP and ranks as you go. It runs the same checker as `check.py`, so nothing about the work changes: you still build in `starter.xlsx` / `starter.py` / `memo.md`.
+`play.py` turns the tracks into one placement in an office building, one floor per department. Each department is a **rotation** with a **Core (A)** and an **Advanced (B)** variant: B opens when A's review passes, and passing B stamps your passport. Pricing and Reinsurance are playable now; Claims analytics and Capital are marked as being built. In each variant, every problem is split into short **missions** that end in a **boss** (the brief's real deliverable), and you earn XP and ranks as you go. It runs the same checker as `check.py`, so nothing about the work changes: you still build in `starter.xlsx` / `starter.py` / `memo.md`.
 
 - **Missions** are checker sections in bite-sized order, each an email from someone on the engagement. Run `python play.py` after every save; it pays XP for anything newly passing and tells you what's next.
 - **Bosses** need every check to pass, plus a **decision card** for the brief's deliberate ambiguity (`python play.py card`). Every option is defensible; the only wrong move is a workbook that disagrees with your call.
 - **Promotion** after a boss needs 2 of 3 habits, read from the checker: *stated it* (assumption cells written), *linked* (no typed numbers in answer cells), *no flags* (no judgement warnings).
 - **Bonuses:** +25 XP if the boss passes on the first check after you've seen it, +15 if you didn't use `python play.py hint` on that problem.
-- **Reviews still come from Claude.** After a boss, say `review pricing A <n>`, then record Priya's Status: `python play.py rate <n> ready|edits|notyet`.
+- **Reviews still come from Claude.** After a boss, say `review pricing A <n>` (or `review reinsurance B <n>`), then record Priya's Status: `python play.py rate <n> ready|edits|notyet`.
 - **Sign-off.** When every boss is down, `python play.py review` scores the rotation. Solid or better with habits at 60%+ stamps your passport; below that you get a development plan and `python play.py redo <n>` restarts the weakest problem (your old files are kept as `*_attempt1.*`).
-- **Office.** `python play.py office` opens `office.html`: rotation map, mission track, inbox, badges and your desk.
+- **Office.** `python play.py office` opens `office.html`: the building, your floor plan, missions, inbox, staff ID, stickers, passport and the latest comic strip. `gallery.html` keeps every strip.
+- **Demos:** [`media/demo_pricing.mp4`](media/demo_pricing.mp4) and [`media/demo_reinsurance.mp4`](media/demo_reinsurance.mp4), 20 seconds each.
 
-Other commands: `status`, `open`, `switch` (list or change rotation), `reset`. Game state is in `career.json` and `pricing/progress.json`, ignored by git. Design notes: [`GAME_DESIGN.md`](GAME_DESIGN.md).
+Other commands: `status`, `open`, `switch` (list or change rotation), `reset`. Game state is in `career.json` and `<department>/progress.json`, ignored by git. Design notes: [`GAME_DESIGN.md`](GAME_DESIGN.md).
 
 ## Checking your work
 

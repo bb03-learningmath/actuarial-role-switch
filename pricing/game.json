@@ -6,21 +6,38 @@
   "tom": "Tom Achebe, Senior Consultant",
   "daniel": "Daniel Reyes, Head of Pricing (Larkspur)",
   "margaret": "Margaret Lin, CFO (Larkspur)",
-  "kenji": "Kenji Watanabe, Reserving"
+  "kenji": "Kenji Watanabe, Reserving",
+  "sofia": "Sofia Brandt, Head of Analytics (Larkspur)",
+  "gareth": "Gareth Lowe, Head of Distribution (Larkspur)"
  },
  "reviewer": "priya",
  "ranks": [
   "Analyst (day one)",
   "Analyst",
+  "Analyst II",
   "Senior Analyst",
+  "Senior Analyst II",
   "Consultant",
+  "Consultant II",
   "Senior Consultant",
+  "Senior Consultant II",
+  "Assistant Manager",
   "Pricing lead on Larkspur"
  ],
  "habit_gate": 2,
- "xp": {"first_try": 25, "unaided": 15, "card": 10},
- "pass": {"min_rating": "Solid", "min_habits": 0.6},
- "signed_off": "Priya signs your rotation form: Pricing stamped in your passport. Run python play.py switch to see the other rotations.",
+ "xp": {
+  "first_try": 25,
+  "unaided": 15,
+  "card": 10
+ },
+ "pass": {
+  "min_rating": "Solid",
+  "min_habits": 0.6
+ },
+ "signed_off": {
+  "A": "Priya signs off the core rotation: Pricing Advanced (GLM rating plan) is now open.",
+  "B": "Priya signs your rotation form: Pricing stamped in your passport. Run python play.py switch."
+ },
  "problems": [
   {
    "id": "A1",
@@ -33,47 +50,96 @@
    ],
    "missions": [
     {
-     "id": "A1.1", "title": "Written, year by year", "from": "tom", "xp": 10,
-     "checks": ["Written premium"],
+     "id": "A1.1",
+     "title": "Written, year by year",
+     "from": "tom",
+     "xp": 10,
+     "checks": [
+      "Written premium"
+     ],
      "ask": "Start small: calendar-year written premium for 2019 to 2025, on the Outputs sheet.",
-     "how": ["Fill WP_2019 .. WP_2025 (yellow cells on Outputs).", "Policies count in the year their start_date falls in."]
+     "how": [
+      "Fill WP_2019 .. WP_2025 (yellow cells on Outputs).",
+      "Policies count in the year their start_date falls in."
+     ]
     },
     {
-     "id": "A1.2", "title": "Earning by the day", "from": "priya", "xp": 25,
-     "checks": ["Earned exposure"],
+     "id": "A1.2",
+     "title": "Earning by the day",
+     "from": "priya",
+     "xp": 25,
+     "checks": [
+      "Earned exposure"
+     ],
      "ask": "Now the real work: earned exposure and earned premium by calendar year. Premium earns evenly per day of cover.",
-     "how": ["Fill EE_2019 .. EE_2025 and EP_2019 .. EP_2025.", "Read data/README.md on end_date before you count days.", "One formula filled across a helper block beats seven different ones."]
+     "how": [
+      "Fill EE_2019 .. EE_2025 and EP_2019 .. EP_2025.",
+      "Read data/README.md on end_date before you count days.",
+      "One formula filled across a helper block beats seven different ones."
+     ]
     },
     {
-     "id": "A1.3", "title": "The audit twin", "from": "tom", "xp": 20,
-     "checks": ["Python"],
+     "id": "A1.3",
+     "title": "The audit twin",
+     "from": "tom",
+     "xp": 20,
+     "checks": [
+      "Python"
+     ],
      "ask": "Same numbers in pandas, please. Fill the TODO functions in starter.py.",
-     "how": ["load_policies, earned_by_year, written_by_year, unearned_premium.", "Run python starter.py to see your totals."]
+     "how": [
+      "load_policies, earned_by_year, written_by_year, unearned_premium.",
+      "Run python starter.py to see your totals."
+     ]
     },
     {
-     "id": "A1.4", "title": "To the penny", "from": "tom", "xp": 15,
-     "checks": ["Tie-outs"],
+     "id": "A1.4",
+     "title": "To the penny",
+     "from": "tom",
+     "xp": 15,
+     "checks": [
+      "Tie-outs"
+     ],
      "ask": "Show me written = earned + unearned, and paste the pandas total next to the Excel one. Both differences should be zero.",
-     "how": ["UPR_2025, WP_Total, Tie_Diff on Checks.", "Paste the pandas EP total into PY_EP_Total; PY_Diff is a formula."]
+     "how": [
+      "UPR_2025, WP_Total, Tie_Diff on Checks.",
+      "Paste the pandas EP total into PY_EP_Total; PY_Diff is a formula."
+     ]
     },
     {
-     "id": "BOSS-A1", "title": "BOSS: Margaret's question", "from": "margaret", "xp": 50, "boss": true,
-     "checks": ["*"],
+     "id": "BOSS-A1",
+     "title": "BOSS: Margaret's question",
+     "from": "margaret",
+     "xp": 50,
+     "boss": true,
+     "checks": [
+      "*"
+     ],
      "ask": "\"Daniel, what was our 2024 premium? I need it for the board pack on Thursday. M.\"  Read brief.md, answer on Outputs and say what you took 'premium' to mean.",
-     "how": ["CFO_Basis, CFO_Answer_2024 and Assumption_CFO.", "Every check in python check.py pricing A 1 has to pass."],
+     "how": [
+      "CFO_Basis, CFO_Answer_2024 and Assumption_CFO.",
+      "Every check in python check.py pricing A 1 has to pass."
+     ],
      "card": {
       "title": "What does a CFO mean by 'premium'?",
       "text": "Margaret didn't say written or earned. Both are defensible. Which basis will you give her?",
       "cell": "CFO_Basis",
       "options": [
-       {"label": "Written: it's what the board pack and the accounts call premium", "match": "text:written"},
-       {"label": "Earned: it's what matches the year's claims", "match": "text:earned"}
+       {
+        "label": "Written: it's what the board pack and the accounts call premium",
+        "match": "text:written"
+       },
+       {
+        "label": "Earned: it's what matches the year's claims",
+        "match": "text:earned"
+       }
       ]
      },
      "story": [
       "priya: It tied first time. Margaret got her number on a basis she can quote.",
       "tom: Excel and pandas agree to the penny. Internal audit can open it."
-     ]
+     ],
+     "scene": "desk"
     }
    ]
   },
@@ -88,40 +154,81 @@
    ],
    "missions": [
     {
-     "id": "A2.1", "title": "The switch", "from": "priya", "xp": 10,
-     "checks": ["Switch and assumption::IncludeApproved"],
+     "id": "A2.1",
+     "title": "The switch",
+     "from": "priya",
+     "xp": 10,
+     "checks": [
+      "Switch and assumption::IncludeApproved"
+     ],
      "ask": "Set the IncludeApproved switch (Y or N). We'll argue about which later; first make it exist.",
-     "how": ["IncludeApproved on Inputs: Y or N.", "Paste the rate table from data/rate_changes.csv."]
+     "how": [
+      "IncludeApproved on Inputs: Y or N.",
+      "Paste the rate table from data/rate_changes.csv."
+     ]
     },
     {
-     "id": "A2.2", "title": "Rate level index", "from": "tom", "xp": 15,
-     "checks": ["Rate level"],
+     "id": "A2.2",
+     "title": "Rate level index",
+     "from": "tom",
+     "xp": 15,
+     "checks": [
+      "Rate level"
+     ],
      "ask": "Cumulative rate level index after each change, and the current index. Make the switch drive it.",
-     "how": ["CurrentIndex is computed, never typed.", "Flip the switch: does the index move?"]
+     "how": [
+      "CurrentIndex is computed, never typed.",
+      "Flip the switch: does the index move?"
+     ]
     },
     {
-     "id": "A2.3", "title": "Parallelograms", "from": "priya", "xp": 30,
-     "checks": ["Parallelogram"],
+     "id": "A2.3",
+     "title": "Parallelograms",
+     "from": "priya",
+     "xp": 30,
+     "checks": [
+      "Parallelogram"
+     ],
      "ask": "Average rate level by calendar year with the parallelogram method, then on-level factors and on-level earned premium.",
-     "how": ["AvgIndex, OLF and OLEP for 2019-2025, plus OLEP_Total.", "Annual policies written evenly; changes apply to policies written on or after the date.", "Hints 2 and 3 cover the area formula."]
+     "how": [
+      "AvgIndex, OLF and OLEP for 2019-2025, plus OLEP_Total.",
+      "Annual policies written evenly; changes apply to policies written on or after the date.",
+      "Hints 2 and 3 cover the area formula."
+     ]
     },
     {
-     "id": "BOSS-A2", "title": "BOSS: Is +2.5% 'current'?", "from": "daniel", "xp": 50, "boss": true,
-     "checks": ["*"],
+     "id": "BOSS-A2",
+     "title": "BOSS: Is +2.5% 'current'?",
+     "from": "daniel",
+     "xp": 50,
+     "boss": true,
+     "checks": [
+      "*"
+     ],
      "ask": "Decide whether 'current rate level' includes the approved-but-not-yet-effective change, and write down why. It moves the indication by about its own size.",
-     "how": ["Assumption_Approved: your reasoning, tied to when the new rates take effect.", "Every check in python check.py pricing A 2 has to pass."],
+     "how": [
+      "Assumption_Approved: your reasoning, tied to when the new rates take effect.",
+      "Every check in python check.py pricing A 2 has to pass."
+     ],
      "card": {
       "title": "Approved, but not yet on any policy",
       "text": "The +2.5% is approved from 1 Jan 2026 but no policy in the extract has it. Will 'current' include it?",
       "cell": "IncludeApproved",
       "options": [
-       {"label": "Include it: the new rates go live before the period we're pricing", "match": "text:y"},
-       {"label": "Leave it out: only changes already in force count", "match": "text:n"}
+       {
+        "label": "Include it: the new rates go live before the period we're pricing",
+        "match": "text:y"
+       },
+       {
+        "label": "Leave it out: only changes already in force count",
+        "match": "text:n"
+       }
       ]
      },
      "story": [
       "priya: The switch really drives it. Flip it and the factors move. That's what the Appointed Actuary will try first."
-     ]
+     ],
+     "scene": "office"
     }
    ]
   },
@@ -136,54 +243,114 @@
    ],
    "missions": [
     {
-     "id": "A3.1", "title": "Triangle in pandas", "from": "priya", "xp": 25,
-     "checks": ["Python"],
+     "id": "A3.1",
+     "title": "Triangle in pandas",
+     "from": "priya",
+     "xp": 25,
+     "checks": [
+      "Python"
+     ],
      "ask": "Build the cumulative incurred triangle in pandas, ex-cat, as at 31 Dec 2025. Fill the TODOs in starter.py.",
-     "how": ["load_valuations, add_development_age, build_triangle, latest_diagonal.", "Check the row count after every merge."]
+     "how": [
+      "load_valuations, add_development_age, build_triangle, latest_diagonal.",
+      "Check the row count after every merge."
+     ]
     },
     {
-     "id": "A3.2", "title": "Paste it in", "from": "tom", "xp": 10,
-     "checks": ["Triangle sheet"],
+     "id": "A3.2",
+     "title": "Paste it in",
+     "from": "tom",
+     "xp": 10,
+     "checks": [
+      "Triangle sheet"
+     ],
      "ask": "Paste the triangle into the Triangle sheet as values. Future cells stay blank, not zero.",
-     "how": ["Triangle!B5:H11.", "Everything else in the workbook reads from here."]
+     "how": [
+      "Triangle!B5:H11.",
+      "Everything else in the workbook reads from here."
+     ]
     },
     {
-     "id": "A3.3", "title": "Link ratios", "from": "tom", "xp": 15,
-     "checks": ["Age-to-age::^ATA_"],
+     "id": "A3.3",
+     "title": "Link ratios",
+     "from": "tom",
+     "xp": 15,
+     "checks": [
+      "Age-to-age::^ATA_"
+     ],
      "ask": "Age-to-age factors and their averages. I want the volume-weighted ones for sure.",
-     "how": ["ATA_VW_12_24 .. ATA_VW_72_84.", "Only accident years that have both ages count."]
+     "how": [
+      "ATA_VW_12_24 .. ATA_VW_72_84.",
+      "Only accident years that have both ages count."
+     ]
     },
     {
-     "id": "A3.4", "title": "Your selections", "from": "priya", "xp": 20,
-     "checks": ["Age-to-age"],
+     "id": "A3.4",
+     "title": "Your selections",
+     "from": "priya",
+     "xp": 20,
+     "checks": [
+      "Age-to-age"
+     ],
      "ask": "Select LDFs and a tail. Be ready to defend each one. Is there a year you'd leave out of an average?",
-     "how": ["LDF_12_24 .. LDF_72_84, Tail and Assumption_Tail.", "Kenji: \"Use something sensible for now and flag it.\""]
+     "how": [
+      "LDF_12_24 .. LDF_72_84, Tail and Assumption_Tail.",
+      "Kenji: \"Use something sensible for now and flag it.\""
+     ]
     },
     {
-     "id": "A3.5", "title": "Ultimates", "from": "kenji", "xp": 15,
-     "checks": ["CDFs"],
+     "id": "A3.5",
+     "title": "Ultimates",
+     "from": "kenji",
+     "xp": 15,
+     "checks": [
+      "CDFs"
+     ],
      "ask": "CDFs and chain-ladder ultimates by accident year, please.",
-     "how": ["CDF_12 .. CDF_84 and Ult_2019 .. Ult_2025.", "Link them; the trend fit reads from these."]
+     "how": [
+      "CDF_12 .. CDF_84 and Ult_2019 .. Ult_2025.",
+      "Link them; the trend fit reads from these."
+     ]
     },
     {
-     "id": "BOSS-A3", "title": "BOSS: Margaret's trend session", "from": "margaret", "xp": 60, "boss": true,
-     "checks": ["*"],
+     "id": "BOSS-A3",
+     "title": "BOSS: Margaret's trend session",
+     "from": "margaret",
+     "xp": 60,
+     "boss": true,
+     "checks": [
+      "*"
+     ],
      "ask": "Fit the exponential trend on all years and on 2021-2025, then SELECT a trend. I'll ask why your number isn't just the fitted line.",
-     "how": ["Trend_Fit_All, Trend_Fit_Recent, Trend_Selected and Rationale_Trend.", "Look at the pure premium series before you fit anything.", "Every check in python check.py pricing A 3 has to pass."],
+     "how": [
+      "Trend_Fit_All, Trend_Fit_Recent, Trend_Selected and Rationale_Trend.",
+      "Look at the pure premium series before you fit anything.",
+      "Every check in python check.py pricing A 3 has to pass."
+     ],
      "card": {
       "title": "The tail, before the study is done",
       "text": "Kenji's tail study lands in March. What goes in the Tail cell for now?",
       "cell": "Tail",
       "options": [
-       {"label": "1.000, clearly flagged as provisional", "match": "num:1:1"},
-       {"label": "A small tail (above 1.000, up to 1.03)", "match": "num:1.00001:1.03"},
-       {"label": "A larger tail (above 1.03)", "match": "num:1.03001:1.10"}
+       {
+        "label": "1.000, clearly flagged as provisional",
+        "match": "num:1:1"
+       },
+       {
+        "label": "A small tail (above 1.000, up to 1.03)",
+        "match": "num:1.00001:1.03"
+       },
+       {
+        "label": "A larger tail (above 1.03)",
+        "match": "num:1.03001:1.10"
+       }
       ]
      },
      "story": [
       "margaret: So the fitted line isn't the answer. Fine. I can repeat your reason to the board.",
       "kenji: Provisional tail, flagged. We'll true it up in March."
-     ]
+     ],
+     "scene": "boardroom"
     }
    ]
   },
@@ -198,48 +365,101 @@
    ],
    "missions": [
     {
-     "id": "A4.1", "title": "Expense block", "from": "tom", "xp": 10,
-     "checks": ["Inputs::official|expense|^(Comm|PremTax|OtherVar|FixedExp|ULAE|Profit|CatLoad|RatesInEffect|PolicyTerm) ="],
+     "id": "A4.1",
+     "title": "Expense block",
+     "from": "tom",
+     "xp": 10,
+     "checks": [
+      "Inputs::official|expense|^(Comm|PremTax|OtherVar|FixedExp|ULAE|Profit|CatLoad|RatesInEffect|PolicyTerm) ="
+     ],
      "ask": "Fill the expense and profit block from Daniel's CSV. Watch the units.",
-     "how": ["Comm .. PolicyTerm on Inputs, from data/pricing_expense_profit_assumptions.csv.", "Don't touch the official OLEP and ultimates."]
+     "how": [
+      "Comm .. PolicyTerm on Inputs, from data/pricing_expense_profit_assumptions.csv.",
+      "Don't touch the official OLEP and ultimates."
+     ]
     },
     {
-     "id": "A4.2", "title": "Dates and trends", "from": "priya", "xp": 15,
-     "checks": ["Inputs"],
+     "id": "A4.2",
+     "title": "Dates and trends",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "Inputs"
+     ],
      "ask": "Effective date, the Base trend and the scenario switch.",
-     "how": ["EffDate (a real Excel date), Assumption_EffDate.", "LossTrend_Base: your P3 selection or the official one; Low and High are fixed.", "Scenario: Low, Base or High."]
+     "how": [
+      "EffDate (a real Excel date), Assumption_EffDate.",
+      "LossTrend_Base: your P3 selection or the official one; Low and High are fixed.",
+      "Scenario: Low, Base or High."
+     ]
     },
     {
-     "id": "A4.3", "title": "Loss ratio method", "from": "priya", "xp": 30,
-     "checks": ["Calculation"],
+     "id": "A4.3",
+     "title": "Loss ratio method",
+     "from": "priya",
+     "xp": 30,
+     "checks": [
+      "Calculation"
+     ],
      "ask": "Projected loss ratio, permissible loss ratio and the indicated change for the current scenario.",
-     "how": ["TrendPeriod_2021 .. 2025, LossTrend_Used, ProjLR, VarExp, PermissibleLR, IndChange.", "Trend to the average accident date."]
+     "how": [
+      "TrendPeriod_2021 .. 2025, LossTrend_Used, ProjLR, VarExp, PermissibleLR, IndChange.",
+      "Trend to the average accident date."
+     ]
     },
     {
-     "id": "A4.4", "title": "Flip it three times", "from": "margaret", "xp": 15,
-     "checks": ["Scenario summary"],
+     "id": "A4.4",
+     "title": "Flip it three times",
+     "from": "margaret",
+     "xp": 15,
+     "checks": [
+      "Scenario summary"
+     ],
      "ask": "Show me Low, Base and High. I want to see how much the answer depends on trend.",
-     "how": ["Flip Scenario, paste each result as values into the summary row.", "Leave it on a scenario that agrees with the summary."]
+     "how": [
+      "Flip Scenario, paste each result as values into the summary row.",
+      "Leave it on a scenario that agrees with the summary."
+     ]
     },
     {
-     "id": "BOSS-A4", "title": "BOSS: The committee paper", "from": "daniel", "xp": 60, "boss": true,
-     "checks": ["*"],
+     "id": "BOSS-A4",
+     "title": "BOSS: The committee paper",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "checks": [
+      "*"
+     ],
      "ask": "A short email I can paste straight into the committee paper: the number, what drives it, the key assumptions. No more than a page.",
-     "how": ["memo.md, 150-300 words, number first.", "Say the effective date you assumed.", "Every check in python check.py pricing A 4 has to pass."],
+     "how": [
+      "memo.md, 150-300 words, number first.",
+      "Say the effective date you assumed.",
+      "Every check in python check.py pricing A 4 has to pass."
+     ],
      "card": {
       "title": "IT said 'Q1 or Q2'",
       "text": "The go-live date isn't fixed and Daniel won't hold the papers for it. Which effective date goes in EffDate?",
       "cell": "EffDate",
       "options": [
-       {"label": "1 April 2026: soonest realistic date after committee", "match": "date:2026-04-01"},
-       {"label": "1 July 2026: start of Q3, the cautious reading of 'Q2'", "match": "date:2026-07-01"},
-       {"label": "Another 2026 date, with a reason", "match": "date:other"}
+       {
+        "label": "1 April 2026: soonest realistic date after committee",
+        "match": "date:2026-04-01"
+       },
+       {
+        "label": "1 July 2026: start of Q3, the cautious reading of 'Q2'",
+        "match": "date:2026-07-01"
+       },
+       {
+        "label": "Another 2026 date, with a reason",
+        "match": "date:other"
+       }
       ]
      },
      "story": [
       "daniel: Number first, date stated, three scenarios. That goes in as written.",
       "priya: 'Indicate', not 'recommend'. Good."
-     ]
+     ],
+     "scene": "boardroom"
     }
    ]
   },
@@ -254,50 +474,650 @@
    ],
    "missions": [
     {
-     "id": "A5.1", "title": "Choose the window", "from": "daniel", "xp": 10,
-     "checks": ["Experience period"],
+     "id": "A5.1",
+     "title": "Choose the window",
+     "from": "daniel",
+     "xp": 10,
+     "checks": [
+      "Experience period"
+     ],
      "ask": "Pick the experience period and give a one-line reason.",
-     "how": ["YearFrom, YearTo and Assumption_Period on Inputs.", "Use the same years in starter.py."]
+     "how": [
+      "YearFrom, YearTo and Assumption_Period on Inputs.",
+      "Use the same years in starter.py."
+     ]
     },
     {
-     "id": "A5.2", "title": "Poisson in pandas", "from": "priya", "xp": 30,
-     "checks": ["Python"],
+     "id": "A5.2",
+     "title": "Poisson in pandas",
+     "from": "priya",
+     "xp": 30,
+     "checks": [
+      "Python"
+     ],
      "ask": "Model data, one-way relativities and a Poisson GLM with a log-exposure offset in statsmodels.",
-     "how": ["build_model_data, one_way_relativities, fit_poisson_glm, glm_relativities.", "Exposure earned to 31 Dec 2025; cat claims out.", "Hint 1 has a statsmodels primer."]
+     "how": [
+      "build_model_data, one_way_relativities, fit_poisson_glm, glm_relativities.",
+      "Exposure earned to 31 Dec 2025; cat claims out.",
+      "Hint 1 has a statsmodels primer."
+     ]
     },
     {
-     "id": "A5.3", "title": "One-ways in Excel", "from": "tom", "xp": 20,
-     "checks": ["One-way"],
+     "id": "A5.3",
+     "title": "One-ways in Excel",
+     "from": "tom",
+     "xp": 20,
+     "checks": [
+      "One-way"
+     ],
      "ask": "One-way frequency relativities in Excel, base levels 35-49 and T3.",
-     "how": ["OW_AGE_* and OW_TERR_* cells.", "SUMIFS on the policy year range you chose."]
+     "how": [
+      "OW_AGE_* and OW_TERR_* cells.",
+      "SUMIFS on the policy year range you chose."
+     ]
     },
     {
-     "id": "A5.4", "title": "Side by side", "from": "priya", "xp": 15,
-     "checks": ["GLM relativities"],
+     "id": "A5.4",
+     "title": "Side by side",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "GLM relativities"
+     ],
      "ask": "Paste the GLM relativities next to the one-ways.",
-     "how": ["GLM_AGE_* and GLM_TERR_* cells, values from Python."]
+     "how": [
+      "GLM_AGE_* and GLM_TERR_* cells, values from Python."
+     ]
     },
     {
-     "id": "BOSS-A5", "title": "BOSS: Three sentences", "from": "daniel", "xp": 60, "boss": true,
-     "checks": ["*"],
+     "id": "BOSS-A5",
+     "title": "BOSS: Three sentences",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "checks": [
+      "*"
+     ],
      "ask": "Exactly three sentences for the pricing committee on why the two differ. They are not statisticians.",
-     "how": ["Explanation cell: mechanism, then the so-what.", "Every check in python check.py pricing A 5 has to pass."],
+     "how": [
+      "Explanation cell: mechanism, then the so-what.",
+      "Every check in python check.py pricing A 5 has to pass."
+     ],
      "card": {
       "title": "'Use recent experience'",
       "text": "How far back is 'recent' for ten parameters on one book?",
       "cell": "YearFrom",
       "options": [
-       {"label": "The last three policy years", "match": "num:2023:2023"},
-       {"label": "Five years, from 2021", "match": "num:2021:2021"},
-       {"label": "Something else, with a reason", "match": "num:other"}
+       {
+        "label": "The last three policy years",
+        "match": "num:2023:2023"
+       },
+       {
+        "label": "Five years, from 2021",
+        "match": "num:2021:2021"
+       },
+       {
+        "label": "Something else, with a reason",
+        "match": "num:other"
+       }
       ]
      },
      "story": [
       "daniel: Three sentences my committee can follow. I'll take that to the new head of analytics.",
+      "priya: That's the core rotation. Run python play.py review: pass it and the GLM rating plan opens."
+     ],
+     "scene": "meeting"
+    }
+   ]
+  },
+  {
+   "id": "B1",
+   "letter": "B",
+   "n": 1,
+   "title": "The GLMs",
+   "intro": [
+    "priya: Larkspur want a new rating plan, built properly. Frequency and severity GLMs first, then we earn the right to talk about relativities.",
+    "sofia: We've included every field we hold, gender too. The model should decide, not us."
+   ],
+   "missions": [
+    {
+     "id": "B1.1",
+     "title": "Bands from the data",
+     "from": "priya",
+     "xp": 20,
+     "checks": [
+      "Banding functions"
+     ],
+     "ask": "Driver-age bands, and groupings for NCD and mileage. Choose them from the data, not from last year's bands.",
+     "how": [
+      "band_age, group_ncd, band_mileage in starter.py.",
+      "Every value gets a band; each band is one continuous range."
+     ]
+    },
+    {
+     "id": "B1.2",
+     "title": "Model data",
+     "from": "tom",
+     "xp": 20,
+     "checks": [
+      "Python",
+      "Model data"
+     ],
+     "ask": "Build the frequency and severity datasets. Check the counts against last year's extract before you fit anything.",
+     "how": [
+      "Policies written 2021-2025, claims as at 31 Dec 2025, non-cat.",
+      "Severity: think about OD vs TPBI."
+     ]
+    },
+    {
+     "id": "B1.3",
+     "title": "Which factors?",
+     "from": "sofia",
+     "xp": 15,
+     "checks": [
+      "Factor choices"
+     ],
+     "ask": "Pick the rating factors for each model. Year effects are controls, not rating factors.",
+     "how": [
+      "FREQ_FORMULA and SEV_FORMULA in starter.py."
+     ]
+    },
+    {
+     "id": "B1.4",
+     "title": "Fit them",
+     "from": "priya",
+     "xp": 30,
+     "checks": [
+      "Models"
+     ],
+     "ask": "Poisson frequency with a log-exposure offset, Gamma severity with a log link, then combine them into plan relativities.",
+     "how": [
+      "statsmodels formula API.",
+      "Look at p-values and confidence intervals before you keep a level."
+     ]
+    },
+    {
+     "id": "B1.5",
+     "title": "Decision log",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "Decision log",
+      "Summary values"
+     ],
+     "ask": "Every factor in or out, every banding, each with its evidence. Sofia reads this before anyone else.",
+     "how": [
+      "Decision_* cells on the Log sheet, summary values on Summary.",
+      "LargeCap and LARGE_CAP must agree."
+     ]
+    },
+    {
+     "id": "BOSS-B1",
+     "title": "BOSS: Daniel's steer",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "scene": "meeting",
+     "checks": [
+      "*"
+     ],
+     "ask": "\"Whatever you do, don't let a handful of big injury claims drive the relativities.\" Decide how, and handle Sofia's note about gender properly.",
+     "how": [
+      "Decision_LargeLoss and Decision_Excluded.",
+      "Every check in python check.py pricing B 1 has to pass."
+     ],
+     "card": {
+      "title": "Large injury claims",
+      "text": "Daniel hasn't said how to stop them driving the relativities. What goes in LargeCap?",
+      "cell": "LargeCap",
+      "options": [
+       {
+        "label": "Cap each claim (between £10k and £1m) and load the excess back",
+        "match": "num:10000:1000000"
+       },
+       {
+        "label": "No cap (0): model claims as they land, and say why",
+        "match": "num:0:0"
+       }
+      ]
+     },
+     "story": [
+      "sofia: Gender out, with a reason I can give our regulator. Fair enough.",
+      "daniel: And the big TPBI claims aren't steering the young-driver factor. Good."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B2",
+   "letter": "B",
+   "n": 2,
+   "title": "Holdout validation",
+   "intro": [
+    "priya: The model has never seen 2026. Score the holdout with both plans and show me which one tracks actual.",
+    "sofia: Should the holdout include the 2025 renewals at all? They were in the training data."
+   ],
+   "missions": [
+    {
+     "id": "B2.1",
+     "title": "Score the holdout",
+     "from": "tom",
+     "xp": 25,
+     "checks": [
+      "Python"
+     ],
+     "ask": "Score every 2026 policy with the new plan and the current one, in pandas.",
+     "how": [
+      "The TODO functions in starter.py.",
+      "Expected losses scaled to total actual."
+     ]
+    },
+    {
+     "id": "B2.2",
+     "title": "Control totals",
+     "from": "priya",
+     "xp": 10,
+     "checks": [
+      "Holdout scope::Holdout_Scope",
+      "Control totals"
+     ],
+     "ask": "Pick the scope and tie the exposure, claims and loss totals.",
+     "how": [
+      "Holdout_Scope from the dropdown, then the three control totals."
+     ]
+    },
+    {
+     "id": "B2.3",
+     "title": "Lift chart",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "Lift chart"
+     ],
+     "ask": "Five equal-exposure quintiles by predicted loss cost: actual against predicted.",
+     "how": [
+      "Lift_Actual_Q1..Q5 and Lift_Pred_Q1..Q5."
+     ]
+    },
+    {
+     "id": "B2.4",
+     "title": "Double lift",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "Double lift"
+     ],
+     "ask": "Sort by new/current, so the buckets are where the two plans disagree most. Whichever tracks actual wins.",
+     "how": [
+      "DL_Actual, DL_New, DL_Cur for Q1..Q5."
+     ]
+    },
+    {
+     "id": "B2.5",
+     "title": "Where is it off?",
+     "from": "sofia",
+     "xp": 15,
+     "checks": [
+      "Actual vs expected",
+      "Charts"
+     ],
+     "ask": "Actual vs expected by age band and territory, and the three PNGs for my deck.",
+     "how": [
+      "lift.png, double_lift.png, ae_age.png from matplotlib."
+     ]
+    },
+    {
+     "id": "BOSS-B2",
+     "title": "BOSS: Does it beat the current plan?",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "scene": "meeting",
+     "checks": [
+      "*"
+     ],
+     "ask": "A three-sentence conclusion I can read: does the new plan beat the current one, and what shouldn't I read too much into?",
+     "how": [
+      "Conclusion and Assumption_Scope cells.",
+      "Every check in python check.py pricing B 2 has to pass."
+     ],
+     "card": {
+      "title": "Sofia's holdout question",
+      "text": "Do the 2025 renewals belong in the holdout?",
+      "cell": "Holdout_Scope",
+      "options": [
+       {
+        "label": "Yes: all accident-year 2026 is what the plan will price",
+        "match": "label:^Holdout_Scope = 'All AY2026'"
+       },
+       {
+        "label": "No: 2026-written only, cleaner but smaller",
+        "match": "label:^Holdout_Scope = '2026-written only'"
+       }
+      ]
+     },
+     "story": [
+      "daniel: The double lift is the chart I'll show the committee. The new plan tracks actual where they disagree.",
+      "sofia: And you told me what not to over-read. That's rarer than it should be."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B3",
+   "letter": "B",
+   "n": 3,
+   "title": "The rater and the +6%",
+   "intro": [
+    "daniel: The relativities are signed off. Now I need a rater IT can implement, rebalanced to +6% overall.",
+    "daniel: Some 2026 policies cancelled and won't be at renewal. Not sure they belong in the +6%. Your call."
+   ],
+   "missions": [
+    {
+     "id": "B3.1",
+     "title": "Lookups in Python",
+     "from": "tom",
+     "xp": 20,
+     "checks": [
+      "Python"
+     ],
+     "ask": "lookup(), rate_policy(), current_premium() and rebalance_base() in starter.py.",
+     "how": [
+      "Band edges are where raters break: test them."
+     ]
+    },
+    {
+     "id": "B3.2",
+     "title": "Inputs",
+     "from": "priya",
+     "xp": 10,
+     "checks": [
+      "Inputs::Target_Change|Current_Base"
+     ],
+     "ask": "Target change and the current base rate on Inputs.",
+     "how": [
+      "Target_Change, Current_Base."
+     ]
+    },
+    {
+     "id": "B3.3",
+     "title": "Rebalance the base",
+     "from": "priya",
+     "xp": 25,
+     "checks": [
+      "Rebalancing"
+     ],
+     "ask": "Find the new base rate that makes the book raise exactly the target. Goal Seek, then the one-line formula that makes it unnecessary.",
+     "how": [
+      "A lookup per factor, not 30 nested IFs.",
+      "Rebalance_Check should be zero."
+     ]
+    },
+    {
+     "id": "B3.4",
+     "title": "Test policy",
+     "from": "tom",
+     "xp": 15,
+     "checks": [
+      "Test policy"
+     ],
+     "ask": "Rate the test policy in Excel and in Python. They must tie.",
+     "how": [
+      "Test_Current, Test_New, Python_Test_New, Tie_Diff."
+     ]
+    },
+    {
+     "id": "BOSS-B3",
+     "title": "BOSS: Which book is +6% of?",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "scene": "office",
+     "checks": [
+      "*"
+     ],
+     "ask": "Choose the book basis for the +6% and tell me why.",
+     "how": [
+      "Book_Basis and its reason.",
+      "Every check in python check.py pricing B 3 has to pass."
+     ],
+     "card": {
+      "title": "Cancelled policies",
+      "text": "Do the policies that cancelled during 2026 belong in the +6%?",
+      "cell": "Book_Basis",
+      "options": [
+       {
+        "label": "Exclude cancelled: they won't be at renewal",
+        "match": "label:^Book_Basis = 'Exclude cancelled'"
+       },
+       {
+        "label": "All 2026-written: the book as it was written",
+        "match": "label:^Book_Basis = 'All 2026-written'"
+       }
+      ]
+     },
+     "story": [
+      "tom: Excel and Python rate the test policy to the penny. IT can build from this.",
+      "daniel: And I know which book the +6% is of. Thank you."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B4",
+   "letter": "B",
+   "n": 4,
+   "title": "Dislocation and capping",
+   "intro": [
+    "priya: Who pays what? The committee will look at the customers before the averages.",
+    "daniel: The committee approved +6%. A cap means some customers pay less than the plan says. Who makes it up?"
+   ],
+   "missions": [
+    {
+     "id": "B4.1",
+     "title": "Change per policy",
+     "from": "tom",
+     "xp": 20,
+     "checks": [
+      "Python"
+     ],
+     "ask": "premium_change(), apply_cap(), solve_base() and the histogram, in starter.py.",
+     "how": [
+      "dislocation_hist.png for the pack."
+     ]
+    },
+    {
+     "id": "B4.2",
+     "title": "Who moves",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "Dislocation",
+      "Distribution buckets"
+     ],
+     "ask": "Median change, share above +20%, share below -10%, the biggest increase, and the seven buckets.",
+     "how": [
+      "Disl_* cells and Bucket_1..Bucket_7 on Summary."
+     ]
+    },
+    {
+     "id": "B4.3",
+     "title": "Young drivers",
+     "from": "gareth",
+     "xp": 10,
+     "checks": [
+      "By age band"
+     ],
+     "ask": "Average change and share up more than 20%, by age band. Young drivers will be the headline.",
+     "how": [
+      "Premium-weighted average change."
+     ]
+    },
+    {
+     "id": "B4.4",
+     "title": "Cap sensitivity",
+     "from": "priya",
+     "xp": 20,
+     "checks": [
+      "Cap sensitivity"
+     ],
+     "ask": "How much premium we give up with a cap of 10% to 30%. A Data Table is the right tool: see the hints.",
+     "how": [
+      "CapSens_10 .. CapSens_30, official base, no floor, no re-solve."
+     ]
+    },
+    {
+     "id": "BOSS-B4",
+     "title": "BOSS: Who funds the cap?",
+     "from": "daniel",
+     "xp": 60,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "Set the capping rule and explain who pays for it, with the numbers.",
+     "how": [
+      "Cap_Up, Cap_Down, Base_Final and Assumption_Funding.",
+      "Every check in python check.py pricing B 4 has to pass."
+     ],
+     "card": {
+      "title": "Funding the cap",
+      "text": "Does somebody else make up what capped customers don't pay, or does the committee get less than +6% this year?",
+      "cell": "Shortfall",
+      "options": [
+       {
+        "label": "Re-solve the base: the capped plan still raises +6%",
+        "match": "num:-0.0005:0.0005"
+       },
+       {
+        "label": "Accept a shortfall and tell the committee",
+        "match": "num:other"
+       }
+      ]
+     },
+     "story": [
+      "daniel: Margaret can see what the cap costs and who pays for it. No surprises in committee.",
+      "gareth: I still don't like the young-driver numbers. But at least they're honest."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "B5",
+   "letter": "B",
+   "n": 5,
+   "title": "Committee memo",
+   "intro": [
+    "priya: One page, recommendation first. They'll read the first paragraph properly and skim the rest.",
+    "gareth: You're putting up premiums for 17-24s by a quarter on average. I need to understand why before I stand up in committee."
+   ],
+   "missions": [
+    {
+     "id": "B5.1",
+     "title": "A first draft",
+     "from": "priya",
+     "xp": 15,
+     "checks": [
+      "Memo::exists|placeholders"
+     ],
+     "ask": "Replace the template in memo.md with your draft.",
+     "how": [
+      "Recommendation and overall change first."
+     ]
+    },
+    {
+     "id": "BOSS-B5",
+     "title": "BOSS: The committee page",
+     "from": "priya",
+     "xp": 70,
+     "boss": true,
+     "scene": "boardroom",
+     "checks": [
+      "*"
+     ],
+     "ask": "The finished page: who moves most, why they should trust the model, the cap and its cost, gender, and what we'll monitor.",
+     "how": [
+      "memo.md, 300-500 words.",
+      "Then say 'role-play pricing B 5' to Claude and face Gareth."
+     ],
+     "story": [
+      "gareth: I came in to kill it. I'm leaving with numbers I can take to the brokers.",
       "priya: That's the rotation. Run python play.py review and I'll do your sign-off."
      ]
     }
    ]
   }
- ]
+ ],
+ "variants": {
+  "A": {
+   "title": "Rate indication",
+   "level": "Core",
+   "client": "Larkspur Motor Insurance"
+  },
+  "B": {
+   "title": "GLM rating plan and rate change",
+   "level": "Advanced",
+   "client": "Larkspur Motor Insurance"
+  }
+ },
+ "looks": {
+  "priya": [
+   "#a8714f",
+   "#1b1b1b",
+   "#7a3e8e",
+   "long",
+   [
+    "glasses"
+   ]
+  ],
+  "tom": [
+   "#6b4430",
+   "#141414",
+   "#1f6fb2",
+   "crop",
+   []
+  ],
+  "daniel": [
+   "#e3b896",
+   "#6d4c35",
+   "#3c5a3c",
+   "side",
+   []
+  ],
+  "margaret": [
+   "#f0cdb3",
+   "#c9c9c9",
+   "#8e3b46",
+   "bob",
+   [
+    "glasses"
+   ]
+  ],
+  "kenji": [
+   "#e8c09b",
+   "#1d1d1d",
+   "#5d6877",
+   "side",
+   [
+    "glasses"
+   ]
+  ],
+  "sofia": [
+   "#f2d0b5",
+   "#b7772f",
+   "#009e73",
+   "bun",
+   []
+  ],
+  "gareth": [
+   "#d9a77f",
+   "#3a2a20",
+   "#2f3a48",
+   "bald",
+   [
+    "beard"
+   ]
+  ]
+ }
 }

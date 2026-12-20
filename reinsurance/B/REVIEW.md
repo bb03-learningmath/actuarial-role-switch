@@ -17,6 +17,7 @@ direct, busy, and now also the person who signs off the team's simulation models
 
 ### Output format
 Start with a one-line verdict: **Ready for client** / **Ready after fixes** / **Not ready**.
+At the very end, add one line for the game: *"Record it: `python play.py rate B<n> ready|edits|notyet`"* (Ready for client = ready, Ready after fixes = edits, Not ready = notyet).
 
 Then **ranked comments**, most important first, labelled:
 - **[Blocker]** wrong number or wrong concept that would reach the client

@@ -1,24 +1,28 @@
 """
-The game layer for the role tracks: rotations, missions, XP, ranks, decision cards and sign-offs.
+The game layer for the role tracks: rotations, missions, XP, ranks, decision cards, comic strips and sign-offs.
 
     python play.py             check your current mission, collect XP, see what's next
     python play.py status      show progress without checking anything
     python play.py hint        show the next hint for the current problem (costs the "no hints" bonus)
     python play.py card        answer the decision card for the current boss
     python play.py open        open the current problem's workbook in Excel
-    python play.py office      redraw office.html and open it in your browser
-    python play.py review      your end-of-rotation review: pass it for the sign-off stamp
+    python play.py office      redraw office.html and open it in your browser (gallery.html has every comic)
+    python play.py review      end-of-variant review: pass Core (A) to open Advanced (B), pass B for the stamp
     python play.py rate N S    record your manager's Status for problem N: ready, edits or notyet
     python play.py redo N      start problem N again from a fresh starter (keeps your old files)
-    python play.py switch [R]  list rotations, or move to rotation R (e.g. pricing)
+    python play.py switch [R]  list rotations, or move to rotation R (pricing, reinsurance)
     python play.py reset       start the current rotation's game again (asks first; your files stay)
 
-Save and close your workbook in Excel before running it: the checker reads the values Excel stored at
-the last save. Game state lives in career.json (root) and progress.json (one per rotation).
+N can be a number (current variant) or an id like B3. Save and close your workbook in Excel before running it:
+the checker reads the values Excel stored at the last save. Game state lives in career.json (root) and
+progress.json (one per rotation).
 """
 from __future__ import annotations
 
+import contextlib
 import importlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -39,19 +43,28 @@ except Exception:  # noqa: BLE001
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-LINE = "-" * 70
-# The four rotations at Larkspur, in the order they appear on the office map.
+LINE = "-" * 72
+# The four departments, in the order they appear on the office building. A track is
+# (sub-folder, checker): a module name with collect(n), or None for a track with its own _lib/checker.py.
 ROTATIONS = [
-    {"key": "pricing", "name": "Pricing", "folder": "pricing", "tracks": {"A": ("A_rate_indication", "checks.pricing_A")}},
+    {"key": "pricing", "name": "Pricing", "folder": "pricing",
+     "tracks": {"A": ("A_rate_indication", "checks.pricing_A"), "B": ("B_glm_rating_plan", "checks.pricing_B")}},
+    {"key": "reinsurance", "name": "Reinsurance", "folder": "reinsurance", "tracks": {"A": ("A", None), "B": ("B", None)}},
     {"key": "claims", "name": "Claims analytics", "folder": "claims-analytics", "tracks": {}},
-    {"key": "reinsurance", "name": "Reinsurance", "folder": "reinsurance", "tracks": {}},
     {"key": "capital", "name": "Capital", "folder": "capital", "tracks": {}},
 ]
 CAREER_TITLES = ["New joiner", "Specialist", "Two-role analyst", "Three-role analyst", "Generalist actuary"]
 RATINGS = ["Developing", "Solid", "Strong", "Exceptional"]
 STATUS_POINTS = {"ready": 2, "edits": 1, "notyet": 0}
 STATUS_TEXT = {"ready": "Ready to send", "edits": "Ready after small edits", "notyet": "Not yet"}
-WORK_FILES = ("starter.xlsx", "starter.py", "memo.md")
+WORK_FILES = ("starter.xlsx", "starter.py", "memo.md", "reply.md", "cfo_summary.md")
+# Habits are read from the checker's own lines (game.json "habits" can override these).
+HABITS = {
+    "stated": r"assumption|explained|rationale|reason|decided|decision",
+    "stated_sections": r"^assumption",
+    "typed": r"typed numbers|hard-?coded|not formulas",
+    "ignore_warn": r"graded with rubric|is graded with|quality of the writ",
+}
 
 
 # ------------------------------------------------------------------ state
@@ -86,7 +99,7 @@ def save_career(c):
 def load_progress(rot):
     p = ROOT / rot["folder"] / "progress.json"
     prog = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-    for k, v in {"xp": 0, "rank": 0, "done": [], "problems": {}, "log": []}.items():
+    for k, v in {"xp": 0, "rank": 0, "done": [], "problems": {}, "log": [], "strips": [], "variants_passed": []}.items():
         prog.setdefault(k, v)
     return prog
 
@@ -111,56 +124,142 @@ def career_title(career):
     return CAREER_TITLES[min(len(career["stamps"]), len(CAREER_TITLES) - 1)]
 
 
+def letters(game):
+    return list(game.get("variants", {"A": {}}).keys())
+
+
+def unlocked(game, prog):
+    """Variants open to play: A always, each later one once the one before is signed off."""
+    out = []
+    for i, v in enumerate(letters(game)):
+        if i == 0 or letters(game)[i - 1] in prog["variants_passed"]:
+            out.append(v)
+    return out
+
+
+def active_variant(game, prog):
+    """The variant being worked on: the first unlocked one not yet signed off (or the last one)."""
+    for v in unlocked(game, prog):
+        if v not in prog["variants_passed"]:
+            return v
+    return letters(game)[-1]
+
+
+def variant_label(game, v):
+    info = game.get("variants", {}).get(v, {})
+    return f"{info.get('level', v)} ({v}): {info.get('title', '')}".rstrip(": ")
+
+
+def problems_of(game, v):
+    return [p for p in game["problems"] if p["letter"] == v]
+
+
 def boss_of(prob):
     return next(m for m in prob["missions"] if m.get("boss"))
 
 
 def current(game, prog):
-    """(problem, mission) to work on: a boss that's cleared but not yet promoted first, else the first open mission."""
-    for prob in game["problems"]:
+    """(problem, mission) to work on, within the active variant."""
+    v = active_variant(game, prog)
+    probs = problems_of(game, v)
+    for prob in probs:
         st = prog["problems"].get(prob["id"], {})
         if st.get("boss_passed") and not st.get("promoted"):
             return prob, boss_of(prob)
-    for prob in game["problems"]:
+    for prob in probs:
         for m in prob["missions"]:
             if m["id"] not in prog["done"]:
                 return prob, m
     return None, None
 
 
+def find_problem(game, prog, arg):
+    a = str(arg).upper()
+    v = active_variant(game, prog)
+    return next((p for p in game["problems"] if p["id"] == a or (a.isdigit() and p["letter"] == v and p["n"] == int(a))), None)
+
+
 def problem_folder(rot, prob):
     sub, _ = rot["tracks"][prob["letter"]]
-    return ROOT / rot["folder"] / sub / _folder_name(rot, prob)
-
-
-def _folder_name(rot, prob):
-    sub, _ = rot["tracks"][prob["letter"]]
-    hits = sorted((ROOT / rot["folder"] / sub).glob(f"{prob['n']:02d}_*"))
-    return hits[0].name if hits else f"{prob['n']:02d}"
+    base = ROOT / rot["folder"] / sub
+    hits = sorted(base.glob(f"{prob['n']:02d}_*")) + sorted(base.glob(f"p{prob['n']}_*"))
+    return hits[0] if hits else base / f"{prob['n']:02d}"
 
 
 def rel(p):
     try:
-        return str(Path(p).relative_to(ROOT))
+        return str(Path(p).relative_to(ROOT)).replace("\\", "/")
     except ValueError:
         return str(p)
 
 
 def who(game, key):
-    return game["cast"].get(key, key.title())
+    return game["cast"].get(key, "You" if key == "you" else key.title())
 
 
 def first_name(game, key):
-    return who(game, key).split()[0]
+    return who(game, key).split()[0].rstrip(",")
+
+
+def rank_name(game, prog):
+    return game["ranks"][min(prog["rank"], len(game["ranks"]) - 1)]
 
 
 # ------------------------------------------------------------------ running the checker
-def run_checks(rot, prob):
-    """Run the track's checker quietly. Returns a list of (section, status, label, hint), or raises."""
+_LIBS = {}
+
+
+def _lib_checker(rot, letter):
+    """Import <rotation>/<letter>/_lib/checker.py under a unique package name (A and B are both '_lib')."""
+    key = (rot["key"], letter)
+    if key not in _LIBS:
+        d = ROOT / rot["folder"] / rot["tracks"][letter][0] / "_lib"
+        name = f"_game_{rot['key']}_{letter}_lib"
+        spec = importlib.util.spec_from_file_location(name, d / "__init__.py", submodule_search_locations=[str(d)])
+        pkg = importlib.util.module_from_spec(spec)
+        sys.modules[name] = pkg
+        spec.loader.exec_module(pkg)
+        ck = importlib.import_module(f"{name}.checker")
+        base = ck.Report
+
+        class Recorder(base):  # same interface, but records instead of printing
+            def __init__(self, *a, **k):
+                self.results, self._sec = [], ""
+                super().__init__(*a, **k)
+
+            def section(self, name):
+                self._sec = name
+
+            def ok(self, msg):
+                self.n_pass += 1
+                self.results.append((self._sec, "PASS", str(msg), ""))
+
+            def fail(self, msg, hint=""):
+                self.n_fail += 1
+                self.results.append((self._sec, "FAIL", str(msg), str(hint or "")))
+
+            def warn(self, msg, *a):
+                self.n_warn += 1
+                self.results.append((self._sec, "WARN", str(msg), ""))
+
+            def done(self):
+                return self
+
+        ck.Report = Recorder
+        _LIBS[key] = ck
+    return _LIBS[key]
+
+
+def run_checks(rot, prob, solution=False):
+    """Run the track's checker quietly. Returns a list of (section, status, label, hint)."""
     _, module = rot["tracks"][prob["letter"]]
-    mod = importlib.import_module(module)
-    rep = mod.collect(prob["n"])
-    return rep.results
+    with contextlib.redirect_stdout(io.StringIO()):
+        if module:
+            return importlib.import_module(module).collect(prob["n"], solution=solution).results
+        ck = _lib_checker(rot, prob["letter"])
+        if hasattr(ck, "R") and hasattr(ck.R, "ensure_data"):
+            ck.R.ensure_data()
+        return ck.CHECKS[prob["n"]](solution).results
 
 
 def matching(results, spec):
@@ -184,43 +283,23 @@ def mission_state(results, m):
     return ("done" if rows and not fails else "open"), fails
 
 
-def habits_of(results):
-    """Three habits, read from the checker: assumption stated, answers linked, no judgement flags."""
-    stated_rows = [r for r in results if re.search(r"assumption|rationale", r[2], re.I)]
-    warns = [r for r in results if r[1] == "WARN"]
-    typed = [r for r in warns if "typed numbers" in r[2]]
+def habits_of(game, results):
+    """Three habits read from the checker: assumption stated, answers linked, no judgement flags."""
+    cfg = {**HABITS, **game.get("habits", {})}
+    stated_rows = [r for r in results if re.search(cfg["stated"], r[2], re.I)
+                   or re.search(cfg["stated_sections"], r[0], re.I)]
+    warns = [r for r in results if r[1] == "WARN" and not re.search(cfg["ignore_warn"], r[2], re.I)]
+    typed = [r for r in warns if re.search(cfg["typed"], r[2], re.I)]
     flags = [r for r in warns if r not in typed]
+    typed_fail = [r for r in results if r[1] == "FAIL" and re.search(cfg["typed"], r[2], re.I)]
     return {
-        "stated": bool(stated_rows) and all(r[1] == "PASS" for r in stated_rows),
-        "linked": not typed,
+        "stated": all(r[1] == "PASS" for r in stated_rows),  # a problem with nothing to state passes
+        "linked": not typed and not typed_fail,
         "clean": not flags,
-    }, [r[2] for r in typed], [r[2] for r in flags]
+    }, [r[2] for r in typed + typed_fail], [r[2] for r in flags]
 
 
 # ------------------------------------------------------------------ decision cards
-def card_choice_ok(book_value, match, other_matches):
-    """Does the workbook agree with the card option the learner picked?"""
-    kind, _, arg = match.partition(":")
-    if kind == "text":
-        return str(book_value or "").strip().lower().startswith(arg)
-    if kind == "num":
-        v = _num(book_value)
-        if v is None:
-            return False
-        if arg == "other":
-            return not any(card_choice_ok(book_value, o, []) for o in other_matches)
-        lo, hi = (float(x) for x in arg.split(":"))
-        return lo - 1e-9 <= v <= hi + 1e-9
-    if kind == "date":
-        d = _date(book_value)
-        if d is None:
-            return False
-        if arg == "other":
-            return not any(card_choice_ok(book_value, o, []) for o in other_matches)
-        return d.isoformat() == arg
-    return True
-
-
 def _num(v):
     from checks.common import to_float
     return to_float(v)
@@ -237,15 +316,66 @@ def read_named(rot, prob, name):
     return b.get(name) if b.ok and b.has(name) else None
 
 
-def card_mismatch(rot, prob, card, choice):
+def option_ok(match, value, labels, others):
+    kind, _, arg = match.partition(":")
+    if kind == "label":
+        return any(re.search(arg, lab, re.I) for lab in labels)
+    if kind == "text":
+        return str(value or "").strip().lower().startswith(arg)
+    if arg == "other":
+        return value is not None and not any(option_ok(o, value, labels, []) for o in others)
+    if kind == "num":
+        v = _num(value)
+        if v is None:
+            return False
+        lo, hi = (float(x) for x in arg.split(":"))
+        return lo - 1e-9 <= v <= hi + 1e-9
+    if kind == "date":
+        d = _date(value)
+        return d is not None and d.isoformat() == arg
+    return True
+
+
+def card_mismatch(rot, prob, card, choice, results):
     if choice is None:
         return None
     opt = card["options"][choice]
     others = [o["match"] for i, o in enumerate(card["options"]) if i != choice]
-    v = read_named(rot, prob, card["cell"])
-    if card_choice_ok(v, opt["match"], others):
+    needs_cell = not opt["match"].startswith("label:")
+    value = read_named(rot, prob, card["cell"]) if needs_cell and card.get("cell") else None
+    if option_ok(opt["match"], value, [r[2] for r in results], others):
         return None
-    return f"You chose \"{opt['label']}\" on the card, but {card['cell']} in the workbook says {v!r}."
+    where = f"{card['cell']} says {value!r}" if needs_cell else "your files say otherwise"
+    return f"You chose \"{opt['label']}\" on the card, but {where}."
+
+
+# ------------------------------------------------------------------ comic strips
+def add_strip(prog, key, title, panels):
+    if any(s["key"] == key for s in prog["strips"]):
+        return False
+    prog["strips"].append({"key": key, "title": title, "panels": panels, "at": datetime.now().isoformat(timespec="minutes")})
+    return True
+
+
+def lines_to_panels(lines, scene, caption, mood="happy", prop=None, stamp=None):
+    panels = []
+    for i, line in enumerate(lines):
+        k, _, text = line.partition(": ")
+        p = {"who": k, "mood": mood, "with": "you", "with_mood": "happy" if mood == "happy" else "neutral",
+             "scene": scene, "say": text}
+        if i == 0:
+            p["caption"] = caption
+        if prop and i == len(lines) - 1:
+            p["prop"], p["stamp"] = prop, stamp
+        panels.append(p)
+    return panels
+
+
+def intro_strip(game, prog, prob):
+    if prob.get("intro"):
+        cap = f"{prob['id']} · {prob['title']}"
+        add_strip(prog, f"intro-{prob['id']}-{pstate(prog, prob['id'])['attempt']}", f"{prob['id']} begins: {prob['title']}",
+                  lines_to_panels(prob["intro"], "desk" if prob["n"] % 2 else "office", cap, mood="neutral", prop=None))
 
 
 # ------------------------------------------------------------------ display
@@ -254,22 +384,25 @@ def bar(value, total, width=24):
     return "#" * n + "." * (width - n)
 
 
-def rank_name(game, prog):
-    return game["ranks"][min(prog["rank"], len(game["ranks"]) - 1)]
-
-
 def header(rot, game, prog, career):
-    n_m = sum(len(p["missions"]) for p in game["problems"])
-    print("=" * 70)
-    print(f" LARKSPUR ROTATIONS  |  {career_title(career)}  |  career XP {career_xp()}")
-    print(f" {rot['name']} rotation: {rank_name(game, prog)}  |  {prog['xp']} XP  |  "
-          f"missions {len(prog['done'])}/{n_m} [{bar(len(prog['done']), n_m)}]")
-    print("=" * 70)
+    v = active_variant(game, prog)
+    probs = problems_of(game, v)
+    n_m = sum(len(p["missions"]) for p in probs)
+    n_d = sum(m["id"] in prog["done"] for p in probs for m in p["missions"])
+    print("=" * 72)
+    print(f" ACTUARIAL ROLE SWITCH  |  {career_title(career)}  |  career XP {career_xp()}  |  stamps {len(career['stamps'])}/4")
+    print(f" {rot['name']} · {variant_label(game, v)}")
+    print(f" {rank_name(game, prog)}  |  {prog['xp']} XP  |  missions {n_d}/{n_m} [{bar(n_d, n_m)}]")
+    print("=" * 72)
 
 
 def say(game, line):
     k, _, text = line.partition(": ")
     print(f"   {first_name(game, k)}: \"{text}\"")
+
+
+def present_files(folder):
+    return [f for f in WORK_FILES if (folder / f).exists()]
 
 
 def show_mission(rot, game, prog, prob, m):
@@ -292,8 +425,7 @@ def show_mission(rot, game, prog, prob, m):
             print(f" DECISION CARD: {c['title']}  ->  python play.py card")
         else:
             print(f" Your call: {c['options'][st['card']]['label']}")
-    print(f" Work in: {rel(folder)}/  (starter.xlsx" + (", starter.py" if (folder / 'starter.py').exists() else "")
-          + (", memo.md" if (folder / 'memo.md').exists() else "") + ")")
+    print(f" Work in: {rel(folder)}/  ({', '.join(present_files(folder))})")
     print(f" Brief: {rel(folder / 'brief.md')}    Full checker: python check.py {rot['folder']} {prob['letter']} {prob['n']}")
 
 
@@ -302,24 +434,28 @@ def play(rot, game, prog, career):
     prob, m = current(game, prog)
     if prob is None:
         header(rot, game, prog, career)
+        v = active_variant(game, prog)
         if rot["key"] in career["stamps"]:
-            print(" " + game["signed_off"])
+            print(" " + game["signed_off"]["B"])
         else:
             plan = [p for p in prog.get("redo_plan", []) if not pstate(prog, p)["redo"]]
             if plan:
-                print(f" Development plan: python play.py redo {plan[0][1:]}, then python play.py review")
+                print(f" Development plan: python play.py redo {plan[0]}, then python play.py review")
             else:
-                print(" Every mission is done. Run: python play.py review  (pass it for the sign-off stamp)")
-        print("=" * 70)
+                print(f" Every mission in {variant_label(game, v)} is done. Run: python play.py review")
+        print("=" * 72)
+        draw(rot, game, prog, career)
         return
     st = pstate(prog, prob["id"])
+    intro_strip(game, prog, prob)
     try:
         results = run_checks(rot, prob)
     except Exception as e:  # noqa: BLE001
         header(rot, game, prog, career)
         print(f" The checker stopped on {prob['id']}: {type(e).__name__}: {e}")
         print(f" Run python check.py {rot['folder']} {prob['letter']} {prob['n']} to see the full output.")
-        print("=" * 70)
+        print("=" * 72)
+        save_progress(rot, prog)
         return
 
     lines, todo, earned = [], [], 0
@@ -340,9 +476,9 @@ def play(rot, game, prog, career):
                 lines.append(" Every check passes. Make your call on the decision card to clear the boss: python play.py card")
                 first_open = first_open or mm
                 continue
-            mismatch = card_mismatch(rot, prob, mm["card"], st["card"]) if mm.get("card") else None
+            mismatch = card_mismatch(rot, prob, mm["card"], st["card"], results) if mm.get("card") else None
             if state == "done" and mismatch:
-                lines.append(f" {first_name(game, game['reviewer'])}: {mismatch} Make the workbook and your call agree.")
+                lines.append(f" {first_name(game, game['reviewer'])}: {mismatch} Make your files and your call agree.")
                 first_open = first_open or mm
                 continue
             if state != "done":
@@ -371,20 +507,24 @@ def play(rot, game, prog, career):
             for s in mm.get("story", []):
                 k, _, t = s.partition(": ")
                 lines.append(f"   {first_name(game, k)}: \"{t}\"")
+            if mm.get("story"):
+                caption = f"{prob['id']} · {mm['title'].replace('BOSS: ', '')}"
+                if add_strip(prog, f"boss-{prob['id']}-{st['attempt']}", f"{prob['id']} cleared: {mm['title'].replace('BOSS: ', '')}",
+                             lines_to_panels(mm["story"], mm.get("scene", "office"), caption)):
+                    lines.append("  [comic] a new strip is in your office: python play.py office")
         elif state == "done":
             prog["done"].append(mm["id"])
             gain = mm["xp"] if xp_on else 0
             earned += gain
             lines.append(f"  [x] {mm['id']} {mm['title']}  +{gain} XP")
-        else:
-            if first_open is None:
-                first_open = mm
-                todo += [f"  [ ] {r[2]}" + (f"\n      hint: {r[3].splitlines()[0]}" if r[3] else "") for r in fails[:5]]
-                if len(fails) > 5:
-                    todo.append(f"  ... and {len(fails) - 5} more")
+        elif first_open is None:
+            first_open = mm
+            todo += [f"  [ ] {r[2]}" + (f"\n      hint: {r[3].splitlines()[0]}" if r[3] else "") for r in fails[:5]]
+            if len(fails) > 5:
+                todo.append(f"  ... and {len(fails) - 5} more")
 
     # habits and promotion, once the boss is down
-    h, typed, flags = habits_of(results)
+    h, typed, flags = habits_of(game, results)
     if st["boss_passed"] and not st["promoted"]:
         st["habits"] = h
         if sum(h.values()) >= game["habit_gate"]:
@@ -393,7 +533,7 @@ def play(rot, game, prog, career):
                 prog["rank"] = min(prog["rank"] + 1, len(game["ranks"]) - 1)
                 lines.append(f"  PROMOTED: you are now {rank_name(game, prog)}.")
             lines.append(f"  Next: say 'review {rot['folder']} {prob['letter']} {prob['n']}' to Claude for "
-                         f"{first_name(game, game['reviewer'])}'s review, then python play.py rate {prob['n']} <ready|edits|notyet>.")
+                         f"{first_name(game, game['reviewer'])}'s review, then python play.py rate {prob['id']} <ready|edits|notyet>.")
         else:
             lines.append(f"  Boss cleared, but promotion is ON HOLD: {first_name(game, game['reviewer'])} wants "
                          f"{game['habit_gate']} of 3 habits.")
@@ -405,6 +545,9 @@ def play(rot, game, prog, career):
     if earned:
         prog["log"].append({"at": datetime.now().isoformat(timespec="minutes"), "problem": prob["id"], "xp": earned})
     prog["last"] = {"problem": prob["id"], "habits": h, "typed": typed, "flags": flags}
+    nxt_prob, nxt = current(game, prog)
+    if nxt_prob is not None and nxt_prob["id"] != prob["id"]:
+        intro_strip(game, prog, nxt_prob)
     save_progress(rot, prog)
 
     header(rot, game, prog, career)
@@ -412,9 +555,8 @@ def play(rot, game, prog, career):
         print(f" +{earned} XP")
     for ln in lines:
         print(ln)
-    nxt_prob, nxt = current(game, prog)
+    print(LINE)
     if nxt is not None:
-        print(LINE)
         show_mission(rot, game, prog, nxt_prob, nxt)
         if todo and nxt_prob["id"] == prob["id"]:
             print(" Still to fix:")
@@ -423,16 +565,15 @@ def play(rot, game, prog, career):
         if st["stuck"] >= 3 and nxt_prob["id"] == prob["id"]:
             print(" Three checks without progress. A nudge: python play.py hint")
     else:
-        print(LINE)
-        print(" Every mission in this rotation is done. Run: python play.py review")
-    print("=" * 70)
+        print(f" Every mission in {variant_label(game, active_variant(game, prog))} is done. Run: python play.py review")
+    print("=" * 72)
     draw(rot, game, prog, career)
 
 
 def habit_lines(h, typed, flags):
     out = []
     if not h["stated"]:
-        out.append("   - Stated it: an assumption or rationale cell is missing or too thin.")
+        out.append("   - Stated it: an assumption or rationale is missing or too thin.")
     if not h["linked"]:
         out.append("   - Linked: " + "; ".join(typed))
     if not h["clean"]:
@@ -443,22 +584,26 @@ def habit_lines(h, typed, flags):
 # ------------------------------------------------------------------ commands
 def cmd_status(rot, game, prog, career):
     header(rot, game, prog, career)
-    for prob in game["problems"]:
-        st = pstate(prog, prob["id"])
-        marks = "".join("x" if m["id"] in prog["done"] else "." for m in prob["missions"])
-        extra = []
-        if st["promoted"]:
-            extra.append("promoted")
-        elif st["boss_passed"]:
-            extra.append("promotion on hold")
-        if st["status"]:
-            extra.append(STATUS_TEXT[st["status"]])
-        print(f"  {prob['id']}  {prob['title']:<22} [{marks}]  " + ", ".join(extra))
+    open_v = unlocked(game, prog)
+    for v in letters(game):
+        mark = "signed off" if v in prog["variants_passed"] else ("open" if v in open_v else "locked")
+        print(f" {variant_label(game, v)}  [{mark}]")
+        for prob in problems_of(game, v):
+            st = pstate(prog, prob["id"])
+            marks = "".join("x" if m["id"] in prog["done"] else "." for m in prob["missions"])
+            extra = []
+            if st["promoted"]:
+                extra.append("promoted")
+            elif st["boss_passed"]:
+                extra.append("promotion on hold")
+            if st["status"]:
+                extra.append(STATUS_TEXT[st["status"]])
+            print(f"   {prob['id']}  {prob['title']:<26} [{marks:<6}]  " + ", ".join(extra))
     prob, m = current(game, prog)
     if m:
         print(LINE)
         show_mission(rot, game, prog, prob, m)
-    print("=" * 70)
+    print("=" * 72)
 
 
 def hint_blocks(folder):
@@ -466,13 +611,17 @@ def hint_blocks(folder):
     if not p.exists():
         return []
     t = p.read_text(encoding="utf-8")
-    return re.findall(r"<summary><b>(.*?)</b></summary>(.*?)</details>", t, re.S)
+    blocks = re.findall(r"<summary><b>(.*?)</b></summary>(.*?)</details>", t, re.S)
+    if not blocks:  # "## Hint 1: ..." headings
+        parts = re.split(r"^##\s+(Hint[^\n]*)$", t, flags=re.M)
+        blocks = list(zip(parts[1::2], parts[2::2]))
+    return blocks
 
 
 def cmd_hint(rot, game, prog, career):
     prob, m = current(game, prog)
     if prob is None:
-        print("Nothing left to hint at in this rotation.")
+        print("Nothing left to hint at in this variant.")
         return
     st = pstate(prog, prob["id"])
     blocks = hint_blocks(problem_folder(rot, prob))
@@ -481,11 +630,11 @@ def cmd_hint(rot, game, prog, career):
         return
     i = min(st["hints"], len(blocks) - 1)
     title, body = blocks[i]
-    print("=" * 70)
-    print(f" {prob['id']} {title}  ({i + 1} of {len(blocks)})")
+    print("=" * 72)
+    print(f" {prob['id']} {title.strip()}  ({i + 1} of {len(blocks)})")
     print(LINE)
     print(body.strip())
-    print("=" * 70)
+    print("=" * 72)
     if st["hints"] < len(blocks):
         st["hints"] += 1
     if st["hints"] == 1:
@@ -493,35 +642,38 @@ def cmd_hint(rot, game, prog, career):
     save_progress(rot, prog)
 
 
-def cmd_card(rot, game, prog, career):
+def cmd_card(rot, game, prog, career, args=()):
     prob, m = current(game, prog)
     if prob is None:
         print("No card to play.")
         return
-    boss = boss_of(prob)
-    card = boss.get("card")
+    card = boss_of(prob).get("card")
     st = pstate(prog, prob["id"])
     if not card:
         print("This boss has no decision card.")
         return
-    print("=" * 70)
+    print("=" * 72)
     print(f" DECISION CARD ({prob['id']}): {card['title']}")
     print(LINE)
     print(f" {card['text']}")
-    print(" Every option here is defensible. The only wrong move is a workbook that disagrees with your call.")
+    print(" Every option here is defensible. The only wrong move is files that disagree with your call.")
     for i, o in enumerate(card["options"], 1):
         print(f"   {i}. {o['label']}")
     if st["card"] is not None:
         print(f" Current call: {st['card'] + 1}. Pick again to change it.")
-    print("=" * 70)
-    try:
-        ans = input(" Your choice (number, Enter to leave it): ").strip()
-    except EOFError:
-        ans = ""
+    print("=" * 72)
+    if args:
+        ans = str(args[0])
+    else:
+        try:
+            ans = input(" Your choice (number, Enter to leave it): ").strip()
+        except EOFError:
+            ans = ""
     if ans.isdigit() and 1 <= int(ans) <= len(card["options"]):
         st["card"] = int(ans) - 1
         save_progress(rot, prog)
-        print(f" Noted. Set {card['cell']} to match, write your reason in the assumption cell, save, and run python play.py.")
+        print(f" Noted: {card['options'][st['card']]['label']}.")
+        print(" Make your files match, write your reason where the brief asks, save, and run python play.py.")
 
 
 def cmd_open(rot, game, prog, career):
@@ -529,7 +681,8 @@ def cmd_open(rot, game, prog, career):
     if prob is None:
         print("Nothing to open.")
         return
-    f = problem_folder(rot, prob) / "starter.xlsx"
+    folder = problem_folder(rot, prob)
+    f = next((folder / n for n in WORK_FILES if (folder / n).exists()), folder)
     print(f"Opening {rel(f)}")
     open_file(f)
 
@@ -555,60 +708,79 @@ def problem_points(st):
     return pts, top
 
 
-def kpi(game, prog):
-    sts = [pstate(prog, p["id"]) for p in game["problems"]]
+def kpi(game, prog, v=None):
+    v = v or active_variant(game, prog)
+    probs = problems_of(game, v)
+    sts = [pstate(prog, p["id"]) for p in probs]
     done = [s for s in sts if s["boss_passed"]]
     pts = [problem_points(s) for s in done]
     frac = sum(a for a, _ in pts) / sum(b for _, b in pts) if pts else 0.0
     habit_share = sum(sum((s["habits"] or {}).values()) for s in done) / (3 * len(done)) if done else 0.0
     rating = "Exceptional" if frac >= 0.85 else "Strong" if frac >= 0.65 else "Solid" if frac >= 0.43 else "Developing"
-    return frac, habit_share, rating, len(done)
+    return frac, habit_share, rating, len(done), len(probs)
+
+
+def passes(game, frac_rating_habits):
+    frac, habit_share, rating, n_done, n_all = frac_rating_habits
+    bar_ = game["pass"]
+    return n_done == n_all and RATINGS.index(rating) >= RATINGS.index(bar_["min_rating"]) and habit_share >= bar_["min_habits"]
 
 
 def cmd_review(rot, game, prog, career):
-    frac, habit_share, rating, n_done = kpi(game, prog)
-    boss_total = len(game["problems"])
-    bar_ = game["pass"]
-    passed = (n_done == boss_total and RATINGS.index(rating) >= RATINGS.index(bar_["min_rating"])
-              and habit_share >= bar_["min_habits"])
-    if passed and rot["key"] not in career["stamps"]:
-        career["stamps"].append(rot["key"])
-        save_career(career)
+    v = active_variant(game, prog)
+    k = kpi(game, prog, v)
+    frac, habit_share, rating, n_done, n_all = k
+    passed = passes(game, k)
+    newly = passed and v not in prog["variants_passed"]
+    if newly:
+        prog["variants_passed"].append(v)
+        last = v == letters(game)[-1]
+        if last and rot["key"] not in career["stamps"]:
+            career["stamps"].append(rot["key"])
+            save_career(career)
+        reviewer = game["reviewer"]
+        info = game.get("variants", {}).get(v, {})
+        add_strip(prog, f"signoff-{v}", f"{rot['name']} {info.get('level', v)} signed off",
+                  [{"who": reviewer, "mood": "happy", "with": "you", "with_mood": "happy", "scene": "office",
+                    "caption": f"{rot['name']} · {info.get('level', v)} review",
+                    "say": f"{rating}. Habits at {habit_share:.0%}. I'm signing it.", "prop": "stamp",
+                    "stamp": "STAMPED" if last else "SIGNED"}])
     header(rot, game, prog, career)
-    print(f" ROTATION REVIEW with {who(game, game['reviewer'])}")
+    print(f" REVIEW: {variant_label(game, v)}, with {who(game, game['reviewer'])}")
     print(LINE)
-    for p in game["problems"]:
+    for p in problems_of(game, v):
         st = pstate(prog, p["id"])
         if not st["boss_passed"]:
-            print(f"  {p['id']}  {p['title']:<22} not finished")
+            print(f"  {p['id']}  {p['title']:<26} not finished")
             continue
         a, b = problem_points(st)
         h = st["habits"] or {}
         tags = [t for t, ok in (("first try", st["first_try"]), ("no hints", st["hints"] == 0),
                                 ("stated", h.get("stated")), ("linked", h.get("linked")), ("no flags", h.get("clean"))) if ok]
         s = f", {STATUS_TEXT[st['status']]}" if st["status"] else ", not yet rated"
-        print(f"  {p['id']}  {p['title']:<22} {a:g}/{b}  ({', '.join(tags) or '-'}{s})")
+        print(f"  {p['id']}  {p['title']:<26} {a:g}/{b}  ({', '.join(tags) or '-'}{s})")
     print(LINE)
     print(f"  Score {frac:.0%} -> {rating}.  Habits {habit_share:.0%}.")
-    unrated = [p["id"] for p in game["problems"] if not pstate(prog, p["id"])["status"]]
-    if n_done < boss_total:
-        print(f"  Not yet: {boss_total - n_done} boss(es) still to clear.")
-    elif passed:
-        prog["passed"] = True
-        print(f"  PASSED. {game['signed_off']}")
-        print(f"  Career title: {career_title(career)}.")
+    unrated = [p["id"] for p in problems_of(game, v) if not pstate(prog, p["id"])["status"]]
+    bar_ = game["pass"]
+    if n_done < n_all:
+        print(f"  Not yet: {n_all - n_done} boss(es) still to clear.")
+    elif passed or v in prog["variants_passed"]:
+        print(f"  PASSED. {game['signed_off'][v]}")
+        if rot["key"] in career["stamps"]:
+            print(f"  Career title: {career_title(career)}.")
         if unrated:
             print(f"  (Problems {', '.join(unrated)} have no manager Status recorded; adding them can lift the rating.)")
     else:
-        weakest = sorted((p for p in game["problems"]), key=lambda p: problem_points(pstate(prog, p["id"]))[0]
-                         / problem_points(pstate(prog, p["id"]))[1])[:2]
+        probs = problems_of(game, v)
+        weakest = sorted(probs, key=lambda p: problem_points(pstate(prog, p["id"]))[0] / problem_points(pstate(prog, p["id"]))[1])[:2]
         prog["redo_plan"] = [p["id"] for p in weakest]
         print(f"  Not signed off yet: the bar is {bar_['min_rating']} with habits at {bar_['min_habits']:.0%}+.")
         print("  Development plan: " + " and ".join(f"{p['id']} ({p['title']})" for p in weakest) + ".")
-        print(f"  python play.py redo {weakest[0]['n']} keeps your old files and starts that problem fresh.")
+        print(f"  python play.py redo {weakest[0]['id']} keeps your old files and starts that problem fresh.")
         if unrated:
             print(f"  Getting a manager Status on {', '.join(unrated)} (python play.py rate N S) also counts.")
-    print("=" * 70)
+    print("=" * 72)
     save_progress(rot, prog)
     draw(rot, game, prog, career)
 
@@ -617,7 +789,7 @@ def cmd_rate(rot, game, prog, career, args):
     if len(args) != 2 or args[1].lower() not in STATUS_POINTS:
         print("Usage: python play.py rate N ready|edits|notyet   (the Status line from your manager's review)")
         return
-    prob = next((p for p in game["problems"] if str(p["n"]) == args[0] or p["id"] == args[0].upper()), None)
+    prob = find_problem(game, prog, args[0])
     if prob is None:
         print(f"No problem {args[0]}.")
         return
@@ -633,14 +805,14 @@ def cmd_rate(rot, game, prog, career, args):
 
 def git_original(path):
     """Restore a file to the version it was first committed as. Returns True on success."""
+    r_ = rel(path)
     try:
-        r = subprocess.run(["git", "log", "--diff-filter=A", "--format=%H", "--", rel(path).replace("\\", "/")],
-                           cwd=ROOT, capture_output=True, text=True, check=True)
+        r = subprocess.run(["git", "log", "--diff-filter=A", "--format=%H", "--", r_], cwd=ROOT, capture_output=True,
+                           text=True, check=True)
         commits = r.stdout.split()
         if not commits:
             return False
-        subprocess.run(["git", "checkout", commits[-1], "--", rel(path).replace("\\", "/")], cwd=ROOT, check=True,
-                       capture_output=True)
+        subprocess.run(["git", "checkout", commits[-1], "--", r_], cwd=ROOT, check=True, capture_output=True)
         return True
     except Exception:  # noqa: BLE001
         return False
@@ -648,9 +820,9 @@ def git_original(path):
 
 def cmd_redo(rot, game, prog, career, args):
     target = args[0] if args else (prog.get("redo_plan") or [None])[0]
-    prob = next((p for p in game["problems"] if target and (str(p["n"]) == str(target).lstrip("A") or p["id"] == str(target).upper())), None)
+    prob = find_problem(game, prog, target) if target else None
     if prob is None:
-        print("Usage: python play.py redo N   (N is the problem number, e.g. 3)")
+        print("Usage: python play.py redo N   (e.g. 3 or B3)")
         return
     folder = problem_folder(rot, prob)
     st = pstate(prog, prob["id"])
@@ -672,37 +844,38 @@ def cmd_redo(rot, game, prog, career, args):
     print("  Redo clears earn no XP and no rank, but the next review counts them. Run python play.py.")
 
 
-def cmd_switch(game_unused, career, args):
+def cmd_switch(career, args):
     if not args:
-        print("=" * 70)
-        print(" ROTATIONS AT LARKSPUR")
+        print("=" * 72)
+        print(" DEPARTMENTS")
         print(LINE)
         for r in ROTATIONS:
             here = "  <- you are here" if r["key"] == career["current"] else ""
             if r["key"] in career["stamps"]:
-                s = "signed off"
+                s = "stamped"
             elif built(r):
-                s = f"open, {load_progress(r)['xp']} XP"
+                g, p = load_game(r), load_progress(r)
+                s = f"open · {variant_label(g, active_variant(g, p))} · {p['xp']} XP"
             else:
                 s = "not built yet"
             print(f"  {r['key']:<12} {r['name']:<18} {s}{here}")
         print(LINE)
-        print(" Move with python play.py switch <key>. Your progress in each rotation is kept.")
-        print("=" * 70)
+        print(" Move with python play.py switch <key>. Progress in each department is kept.")
+        print("=" * 72)
         return
     r = rotation(args[0].lower())
     if r is None:
-        print(f"No rotation '{args[0]}'. Try: {', '.join(x['key'] for x in ROTATIONS)}")
+        print(f"No department '{args[0]}'. Try: {', '.join(x['key'] for x in ROTATIONS)}")
     elif not built(r):
-        print(f"The {r['name']} rotation isn't built yet: it has no {rel(game_path(r))}.")
+        print(f"The {r['name']} department isn't built yet: it has no {rel(game_path(r))}.")
     else:
         career["current"] = r["key"]
         save_career(career)
-        print(f"You're now on the {r['name']} rotation. Run python play.py.")
+        print(f"You're now in {r['name']}. Run python play.py.")
 
 
 def cmd_reset(rot, game, prog, career):
-    ans = input(f"Reset the {rot['name']} game (XP, missions, ranks)? Your work files are not touched. Type yes: ")
+    ans = input(f"Reset the {rot['name']} game (XP, missions, ranks, comics)? Your work files are not touched. Type yes: ")
     if ans.strip().lower() == "yes":
         (ROOT / rot["folder"] / "progress.json").unlink(missing_ok=True)
         if rot["key"] in career["stamps"]:
@@ -714,10 +887,11 @@ def cmd_reset(rot, game, prog, career):
 def draw(rot, game, prog, career):
     try:
         import office
-        office.draw(ROOT, ROTATIONS, career, {r["key"]: (load_game(r), load_progress(r)) for r in ROTATIONS if built(r)},
-                    rot["key"])
+        games = {r["key"]: (load_game(r), load_progress(r)) for r in ROTATIONS if built(r)}
+        games[rot["key"]] = (game, prog)
+        office.draw(ROOT, ROTATIONS, career, games, rot["key"])
     except Exception as e:  # noqa: BLE001
-        print(f" (office.html wasn't redrawn: {e})")
+        print(f" (office.html wasn't redrawn: {type(e).__name__}: {e})")
 
 
 def main(argv):
@@ -736,12 +910,12 @@ def main(argv):
     elif cmd == "hint":
         cmd_hint(rot, game, prog, career)
     elif cmd == "card":
-        cmd_card(rot, game, prog, career)
+        cmd_card(rot, game, prog, career, args)
     elif cmd == "open":
         cmd_open(rot, game, prog, career)
     elif cmd == "office":
         draw(rot, game, prog, career)
-        print(f"Opening {rel(ROOT / 'office.html')}")
+        print(f"Opening {rel(ROOT / 'office.html')}  (every comic: gallery.html)")
         open_file(ROOT / "office.html")
     elif cmd == "review":
         cmd_review(rot, game, prog, career)
@@ -750,7 +924,7 @@ def main(argv):
     elif cmd == "redo":
         cmd_redo(rot, game, prog, career, args)
     elif cmd == "switch":
-        cmd_switch(game, career, args)
+        cmd_switch(career, args)
     elif cmd == "reset":
         cmd_reset(rot, game, prog, career)
     else:
