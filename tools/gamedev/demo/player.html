@@ -1,0 +1,104 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>demo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:720px;overflow:hidden;background:#eef2f6;font-family:"Inter","DejaVu Sans",sans-serif;color:#1c2430}
+header{height:58px;background:#163a5a;color:#fff;display:flex;align-items:center;padding:0 22px;gap:16px}
+.brand{font-weight:800;letter-spacing:2px;font-size:15px}
+.chip{background:#2c5f8a;border-radius:14px;padding:4px 12px;font-size:13px;font-weight:600}
+.step{margin-left:auto;font-size:16px;font-weight:700;color:#ffe08a}
+.dots{display:flex;gap:6px;margin-left:14px}.dots i{width:9px;height:9px;border-radius:50%;background:#4a6f90}.dots i.on{background:#ffe08a}
+#stage{position:absolute;top:58px;left:0;width:1280px;height:662px;padding:18px 20px}
+.term{background:#121821;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);overflow:hidden;display:flex;flex-direction:column}
+.term .bar{height:26px;background:#232c38;display:flex;align-items:center;padding-left:10px;gap:6px;flex:none}
+.term .bar b{width:11px;height:11px;border-radius:50%;display:inline-block}
+.term .bar span{color:#8d99a6;font:12px "DejaVu Sans Mono",monospace;margin-left:10px}
+.term pre{font:12.2px/1.42 "DejaVu Sans Mono",monospace;color:#d6dde6;padding:10px 14px;overflow:hidden;flex:1;white-space:pre}
+.p{color:#5fd38d}.c{color:#fff}.cur{background:#d6dde6;color:#121821}
+.g{color:#5fd38d;font-weight:bold}.a{color:#ffc857;font-weight:bold}.d{color:#4a5666}.q{color:#9fd0ff}.h{color:#fff;font-weight:bold}.r{color:#ff8f8f}.o{color:#ffe08a}.cm{color:#7d8a99;font-style:italic}
+.side .term{position:absolute;left:20px;top:18px;width:745px;height:626px}
+.side .pic{position:absolute;left:785px;top:18px;width:475px;height:626px}
+.full .term{position:absolute;left:150px;top:60px;width:980px;height:520px}
+.full .term pre{font-size:15px}
+.stack .term{position:absolute;left:20px;top:18px;width:1240px;height:316px}
+.stack .pic{position:absolute;left:20px;top:348px;width:1240px;height:296px}
+.pic{display:flex;align-items:center;justify-content:center}
+.pic img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#fff}
+.note{position:absolute;left:785px;top:560px;width:475px;background:#e3f3ea;border:2px solid #1b7a4a;color:#14532d;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600}
+.title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.title h1{font-size:46px;letter-spacing:4px;color:#163a5a}
+.title h2{font-size:24px;color:#1f6fb2;font-weight:700}
+.title p{font-size:16px;color:#5d6877}
+.title img{width:760px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2);margin-top:8px}
+.end{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:30px;padding:20px}
+.end img{max-height:560px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#fff}
+.end .msg{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:24px;font-weight:800;color:#163a5a}
+.end .msg span{color:#1b7a4a}
+</style></head><body>
+<header><div class="brand">ACTUARIAL ROLE SWITCH</div><div class="chip" id="dept"></div><div class="step" id="step"></div><div class="dots" id="dots"></div></header>
+<div id="stage"></div>
+<script>
+const D = __DATA__;
+const S = D.scenes, stage = document.getElementById('stage');
+const src = f => 'file://' + D.cap + '/' + f;
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const clamp = x => Math.max(0, Math.min(1, x));
+document.getElementById('dept').textContent = D.title + (D.sub ? ' · ' + D.sub : '') + ' · ' + D.client;
+const steps = S.filter(s => s.step);
+document.getElementById('dots').innerHTML = steps.map(() => '<i></i>').join('');
+let cur = -1;
+function build(s) {
+  if (s.kind === 'title') {
+    stage.className = '';
+    stage.innerHTML = `<div class="title"><h1>ACTUARIAL ROLE SWITCH</h1><h2>${D.title} floor${D.sub ? ' · ' + D.sub : ''} · ${D.client}</h2>
+      <p>Real Excel and Python work, checked by the repo's checker, played as an office career.</p>
+      <img id="ti" src="${src(D.building0)}"></div>`;
+  } else if (s.kind === 'end') {
+    stage.className = '';
+    stage.innerHTML = `<div class="end"><img id="e1" src="${src(s.img)}"><img id="e2" src="${src(s.img2)}">
+      <div class="msg" id="em"><span>${D.title}: signed off ✓</span> &nbsp;·&nbsp; ${D.nxt}</div></div>`;
+  } else {
+    stage.className = s.layout;
+    stage.innerHTML = `<div class="term"><div class="bar"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b><span>actuarial-role-switch</span></div><pre id="pre"></pre></div>`
+      + (s.img ? `<div class="pic"><img id="pi" src="${src(s.img)}"></div>` : '')
+      + (s.note ? `<div class="note" id="nt">${esc(s.note)}</div>` : '');
+  }
+}
+window.setTime = function (t) {
+  const i = S.findIndex(s => t >= s.t0 && t < s.t1); const k = i < 0 ? S.length - 1 : i; const s = S[k];
+  if (k !== cur) { build(s); cur = k; }
+  const lt = t - s.t0;
+  document.getElementById('step').textContent = s.step || '';
+  const si = steps.indexOf(s);
+  [...document.querySelectorAll('#dots i')].forEach((d, j) => d.className = (s.kind === 'end' || j <= si) && (si >= 0 || s.kind === 'end') ? 'on' : '');
+  if (s.kind === 'title') {
+    const im = document.getElementById('ti'); const a = clamp((lt - .3) / .6);
+    im.style.opacity = a; im.style.transform = `translateY(${(1 - a) * 30}px) scale(${.96 + .04 * a})`;
+    return;
+  }
+  if (s.kind === 'end') {
+    const a = clamp(lt / .5), b = clamp((lt - .5) / .5), c = clamp((lt - 1) / .5);
+    const e1 = document.getElementById('e1'); e1.style.opacity = a; e1.style.transform = `rotate(${(1 - a) * -6}deg) scale(${.9 + .1 * a})`;
+    document.getElementById('e2').style.opacity = b; document.getElementById('em').style.opacity = c;
+    return;
+  }
+  const pre = document.getElementById('pre');
+  let html = '';
+  const tType = lt - 0.15;
+  if (s.pre) html += `<span class="cm">${esc(s.pre)}</span>\n`;
+  const n = Math.max(0, Math.min(s.cmd.length, Math.floor(tType * 30)));
+  const typed = n >= s.cmd.length;
+  html += `<span class="p">$ </span><span class="c">${esc(s.cmd.slice(0, n))}</span>`;
+  const tOut = 0.15 + s.cmd.length / 30 + 0.2;
+  if (!typed || lt < tOut) html += '<span class="cur"> </span>';
+  else {
+    const lines = Math.floor((lt - tOut) * 55);
+    html += '\n' + s.out.slice(0, lines).map(([c, l]) => c ? `<span class="${c}">${esc(l)}</span>` : esc(l)).join('\n');
+  }
+  pre.innerHTML = html; pre.scrollTop = pre.scrollHeight;
+  const pi = document.getElementById('pi');
+  if (pi) { const a = clamp((lt - .5) / .5); pi.style.opacity = a; pi.style.transform = `translateX(${(1 - a) * 40}px)`; }
+  const nt = document.getElementById('nt');
+  if (nt) { nt.style.opacity = clamp((lt - 1.4) / .4); }
+};
+setTime(0);
+</script></body></html>
