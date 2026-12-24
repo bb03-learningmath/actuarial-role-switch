@@ -247,6 +247,46 @@ class Game(unittest.TestCase):
         self.do("play")
         self.assertNotIn("…", office.building(P.ROTATIONS, P.load_career(), {r["key"]: (P.load_game(r), P.load_progress(r)) for r in P.ROTATIONS}, "pricing"))
 
+    # ---- the decision card locks once the boss's checks pass
+    def test_card_is_open_until_the_checks_pass(self):
+        self.do("play")
+        self.do("card", "1")
+        self.do("play")
+        self.do("card", "2")
+        self.assertEqual(self.prog()["problems"]["A1"]["card"], 1)
+
+    def test_card_locks_and_the_files_must_follow_it(self):
+        self.level, self.cell = 9, "Earned"
+        self.do("play")
+        self.do("card", "1")
+        out = self.do("play")
+        self.assertIn("Your call is locked", out)
+        self.assertNotIn("Change the card", out)
+        self.assertIn("can't be changed", self.do("card", "2"))
+        self.level = 1  # breaking the files again doesn't open it
+        self.do("play")
+        self.assertIn("can't be changed", self.do("card", "2"))
+        self.assertEqual(self.prog()["problems"]["A1"]["card"], 0)
+        self.level, self.cell = 9, "Written"
+        self.do("play")
+        self.assertTrue(self.prog()["problems"]["A1"]["boss_passed"])
+
+    def test_card_can_still_be_answered_after_the_checks_pass(self):
+        self.level, self.cell = 9, "Earned"
+        self.do("play")
+        self.do("card", "1")
+        self.do("card", "2")  # a slip can be put right until the next check
+        self.do("play")
+        self.assertTrue(self.prog()["problems"]["A1"]["boss_passed"])
+
+    def test_redo_opens_the_card_and_undo_locks_it_again(self):
+        self.clear_a1()
+        self.do("redo", "A1", say="yes")
+        self.level = 0
+        self.assertIn("Noted", self.do("card", "2"))
+        self.do("undo")
+        self.assertTrue(P.card_locked(self.prog(), "A1"))
+
     # ---- found by the second round of reviewers
     def test_hint_is_not_spent_while_only_the_card_is_open(self):
         self.level = 9

@@ -122,10 +122,17 @@ def save_progress(rot, prog):
 
 def pstate(prog, pid):
     st = prog["problems"].setdefault(pid, {})
-    for k, v in {"hints": 0, "boss_runs": 0, "stuck": 0, "card": None, "boss_passed": False, "promoted": False,
+    for k, v in {"hints": 0, "boss_runs": 0, "stuck": 0, "card": None, "card_locked": False, "boss_passed": False, "promoted": False,
                  "habits": None, "first_try": False, "redo": False, "attempt": 1, "status": None}.items():
         st.setdefault(k, v)
     return st
+
+
+def card_locked(prog, pid):
+    """The call is final once a check has found every one of the boss's checks passing."""
+    st, last = pstate(prog, pid), prog.get("last") or {}
+    return st["card"] is not None and (st["card_locked"] or st["boss_passed"] or
+                                       (last.get("problem") == pid and last.get("waiting") == "mismatch"))  # saves from before the lock
 
 
 def career_xp():
@@ -254,7 +261,8 @@ def next_step(rot, game, prog, career):
     if waiting == "card" and st.get("card") is None:
         return step("Your work passes every check. Make your call on the decision card.", "card")
     if waiting == "mismatch":
-        return step("Your card and your files disagree. Change either one, save, then check again.", "", "Change the card: python play.py card")
+        call = boss_of(prob)["card"]["options"][st["card"]]["label"]
+        return step(f"Your call is locked: \"{call}\". Change your files to match it, save, then check again.")
     other = ""
     if not any(x["id"] in prog["done"] for x in problems_of(game, v)[0]["missions"]) and v != letters(game)[0]:
         nxt = next_department(rot)
@@ -714,9 +722,11 @@ def play(rot, game, prog, career):
                 waiting = "card"
                 first_open = first_open or mm
                 continue
+            if state == "done" and mm.get("card"):  # the result is known now, so the call can't be changed to fit it
+                st["card_locked"] = True
             mismatch = card_mismatch(rot, prob, mm["card"], st["card"], results) if mm.get("card") else None
             if state == "done" and mismatch:
-                lines.append(f" {first_name(game, game['reviewer'])}: {mismatch} Make your files and your call agree.")
+                lines.append(f" {first_name(game, game['reviewer'])}: {mismatch} Your call is locked, so make your files match it.")
                 waiting = "mismatch"
                 if seen_before:  # a check that found something wrong is a try
                     st["boss_runs"] += 1
@@ -902,7 +912,10 @@ def cmd_hint(rot, game, prog, career):
         return
     st, last = pstate(prog, prob["id"]), prog.get("last") or {}
     if last.get("problem") == prob["id"] and (last.get("waiting") == "mismatch" or last.get("waiting") == "card" and st["card"] is None):
-        print(" No hint needed, and none counted: your work passes. Only your call on the decision card is open.")
+        print(" No hint needed, and none counted: your work passes. " +
+              ("Your files only need to match your call on the decision card." if last["waiting"] == "mismatch" else
+               "Only your call on the decision card is open."))
+        show_next(rot, game, prog, career)
         return
     blocks = hint_blocks(problem_folder(rot, prob))
     if not blocks:
@@ -943,7 +956,13 @@ def cmd_card(rot, game, prog, career, args=()):
     for i, o in enumerate(card["options"], 1):
         print(f"   {i}. {o['label']}")
     if st["card"] is not None:
-        print(f" Current call: {st['card'] + 1}. Pick again to change it.")
+        print(f" Current call: {st['card'] + 1}. " + ("It is locked." if card_locked(prog, prob["id"]) else "Pick again to change it."))
+    if card_locked(prog, prob["id"]):
+        print(" Every check of this boss has passed since you made it, so it can't be changed.")
+        print("=" * 72)
+        show_next(rot, game, prog, career)
+        return
+    print(" You can change your call until a check finds the whole boss passing. Then it locks.")
     print("=" * 72)
     if args:
         ans = str(args[0])
@@ -1161,7 +1180,7 @@ def cmd_redo(rot, game, prog, career, args):
         print(f"  {name}: kept as {keep.name}; " + ("fresh copy restored." if ok else
               "couldn't restore it with git. Restore it yourself (git checkout -- <file>) or re-download it."))
     prog["done"] = [d for d in prog["done"] if not any(m["id"] == d for m in prob["missions"])]
-    st.update({"boss_passed": False, "promoted": False, "boss_runs": 0, "hints": 0, "card": None, "first_try": False,
+    st.update({"boss_passed": False, "promoted": False, "boss_runs": 0, "hints": 0, "card": None, "card_locked": False, "first_try": False,
                "redo": True, "attempt": k + 1, "status": None, "habits": None, "stuck": 0, "why": []})
     prog["plan_open"] = False
     save_progress(rot, prog)

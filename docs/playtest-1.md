@@ -374,7 +374,8 @@ Readability is still the lowest score. The remaining complaints are about long h
 
 These are choices about rules, wording or story, for the owner of the game to make.
 
-- Every option on a decision card pays the same, and you can change your answer afterwards.
+- Every option on a decision card pays the same. (The other half of this complaint, that the answer could be changed
+  afterwards, was fixed after the playtest: the card now locks once the boss's checks pass.)
 - A manager's "Not yet" lowers the score a little and never blocks the sign-off.
 - The career title (from stamps) and the rank (from bosses) are separate, and several bots read them as a contradiction.
 - Hint 1 of Pricing A1 leans towards one answer to a question the card calls open.

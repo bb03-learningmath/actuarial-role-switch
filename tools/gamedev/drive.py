@@ -22,11 +22,11 @@ for v in letters_:
         out = play()
         card = next((m for m in prob["missions"] if m.get("boss")), {}).get("card")
         if card:
-            for i in range(1, len(card["options"]) + 1):
-                play("card", str(i))
-                out = play()
-                if "your call agree" not in out:
-                    break
+            # the card locks once the checks have passed, so find the option the model answer follows first
+            rows = P.run_checks(R, prob)
+            fits = [i for i in range(len(card["options"])) if not P.card_mismatch(R, prob, card, i, rows)]
+            play("card", str(fits[0] + 1))
+            out = play()
         promo = [l.strip() for l in out.splitlines() if "[x] BOSS" in l or "PROMOTED" in l or "ON HOLD" in l or "Boss:" in l]
         print(f"{prob['id']}: " + " | ".join(promo) if promo else f"{prob['id']}: ???\n{out}")
     rv = play("review"); print(rv)

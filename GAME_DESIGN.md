@@ -36,7 +36,8 @@ cleanly. Missions are paid in any order; the one shown is the first not done. WA
   the card (`text:`, `num:lo:hi`, `num:other`, `date:YYYY-MM-DD`, or `label:REGEX`, matched against the
   checker's result labels, which is how the Reinsurance cards read the learner's choice). Cards follow the trio's rule: every option
   is defensible.
-- **First try**: the boss passes on the first check after it was shown. A card that disagrees with the files counts as a failed check. Clearing the last mission and the
+- **First try**: the boss passes on the first check after it was shown. A card that disagrees with the files counts as a failed check.
+  The card locks (`card_locked`) at the first check where all the boss's checks pass, so the call can't be changed to fit the result; `redo` opens it again. Clearing the last mission and the
   boss in the same run counts.
 - **Habits** (from the checker): *stated* = every check whose label mentions "assumption" or "rationale"
   passes; *linked* = no "typed numbers" WARN; *no flags* = no other WARN. Promotion needs `habit_gate` (2).
