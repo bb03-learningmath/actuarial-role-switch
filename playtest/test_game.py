@@ -247,6 +247,15 @@ class Game(unittest.TestCase):
         self.do("play")
         self.assertNotIn("…", office.building(P.ROTATIONS, P.load_career(), {r["key"]: (P.load_game(r), P.load_progress(r)) for r in P.ROTATIONS}, "pricing"))
 
+    def test_a_warning_is_not_read_as_an_unstated_assumption(self):
+        """A warning whose words match the "stated" pattern would cost two habits and hold the promotion."""
+        src = (REPO / "checks" / "pricing_B.py").read_text(encoding="utf-8")
+        label = next(ln for ln in src.splitlines() if "with p > 0.3" in ln).split('"')[1]
+        habits, _, flags = P.habits_of(json.loads((REPO / "pricing" / "game.json").read_text(encoding="utf-8")),
+                                       [("Models", "WARN", label, "")])
+        self.assertTrue(flags)
+        self.assertTrue(habits["stated"])
+
     # ---- the decision card locks once the boss's checks pass
     def test_card_is_open_until_the_checks_pass(self):
         self.do("play")
