@@ -374,7 +374,7 @@ def timeline(tl, career_xp):
     return "".join(out)
 
 
-def kpi_card(k, passed):
+def kpi_card(k, passed, signed=""):
     if not k:
         return ""
     gate = k["gate"]
@@ -386,15 +386,15 @@ def kpi_card(k, passed):
     status = ("✓ Passed" if passed else "! Below the bar so far" if not on_track else
               f"✓ On track, {left} to go" if left else "✓ Ready for review") if k["n_done"] else "No bosses cleared yet"
     cls = "good" if (passed or on_track) and k["n_done"] else "warn"
-    return (f'<section class="card"><div class="risk-head"><h2>KPI scorecard</h2><b class="{cls}">{status}</b></div>'
+    return (f'<section class="card"><div class="risk-head"><h2>KPI scorecard</h2><b class="{cls}">{status}</b></div>{signed}'
             f'<p class="muted small">To pass this course: {E(gate["min_rating"])} or better, and habits at '
             f'{gate["min_habits"]:.0%}+. Based on {k["n_done"]} of {k["n_all"]} bosses so far.</p>'
             f'<div class="kpi-row"><span>Score · {E(k["rating"])}</span><div class="gauge"><i class="{cls}" style="width:{bar_s:.0f}%"></i>'
             f'<b style="left:{need}%"></b></div><span>{k["frac"]:.0%}</span></div>'
             f'<div class="kpi-row"><span>Habits</span><div class="gauge"><i class="{cls}" style="width:{bar_h:.0f}%"></i>'
             f'<b style="left:{gate["min_habits"] * 100:.0f}%"></b></div><span>{k["habit_share"]:.0%}</span></div>'
-            f'<p class="muted small">Score = first tries (x2) + no-hint clears + habits + any manager Status you record. '
-            f'The three habits are Stated it, Linked and No flags. The black mark is the bar.</p></section>')
+            f'<details class="words"><summary>How it is scored</summary><p class="muted small">Score = first tries (x2) + no-hint clears + habits + any manager Status you record. '
+            f'The three habits are Stated it, Linked and No flags. The black mark is the bar.</p></details></section>')
 
 
 # ------------------------------------------------------------------ page
@@ -425,7 +425,7 @@ ol{margin:0 0 8px;padding-left:20px}ol li{margin:2px 0}.path{font-family:var(--m
 .gauge-scale span{position:absolute;transform:translateX(-50%)}.gauge-scale span:first-child{transform:none}
 .risk-head{display:flex;justify-content:space-between;align-items:baseline}.risk-head b.good{color:var(--good)}.risk-head b.warn{color:var(--warn)}
 .risk-head b.bad{color:var(--bad)}.notes{margin:6px 0 0;padding-left:18px;font-size:13px}
-.idrow{display:grid;grid-template-columns:210px 240px 1fr;gap:16px;align-items:start}.idcard{width:100%;height:auto}
+.idrow{display:grid;grid-template-columns:180px 210px 1fr 340px;gap:20px;align-items:start}.idcard{width:100%;height:auto}
 .id-co{font:700 11px var(--font);fill:#fff;letter-spacing:1px}.id-small{font:12px var(--font);fill:#5d6877}
 .id-title{font:700 15px var(--font);fill:#1c2430}.id-xp{font:700 13px var(--font);fill:#1f4e79}
 .laptop svg{width:100%;height:auto}.sticker{font:800 12px var(--font);fill:#fff}.sticker.off{fill:#8d99a6}
@@ -447,7 +447,7 @@ border-radius:8px;padding:8px 12px;display:flex;flex-direction:column}.tl span{f
 .cap{font:700 12px var(--font);fill:#1c2430}.stamp-s{font:800 18px var(--font);fill:#b3261e;letter-spacing:2px}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:#fff3dc;color:#8f5600;margin-left:6px}
 .gallery-link{font-size:12px}
-@media (max-width:1180px){.idrow{grid-template-columns:200px 1fr}.idrow .badges{grid-column:1/-1}}
+@media (max-width:1180px){.idrow{grid-template-columns:200px 1fr}}
 @media (max-width:1000px){main{grid-template-columns:1fr}.top{flex-wrap:wrap}}
 """
 
@@ -532,7 +532,7 @@ def building(rotations, career, games, here):
             out.append(f'<g><title>{E(r["name"])} {E(info.get("level", v))}: {E(st)}</title>'
                        f'<rect x="{x}" y="{y + 8}" width="{room_w}" height="{fh - 16}" rx="6" fill="{fill}" stroke="{edge}" stroke-width="2"{dash}/>'
                        f'<text x="{x + 12}" y="{y + 28}" class="room-name" fill="{edge}">{sym} {E(info.get("level", v))} ({v})</text>'
-                       f'<text x="{x + 12}" y="{y + 45}" class="room">{E(_clip(sub, 42))}</text>'
+                       f'<text x="{x + 12}" y="{y + 45}" class="room" style="font-size:{min(12, 400 / max(1, len(sub))):.1f}px">{E(_clip(sub, 40))}</text>'
                        f'<rect x="{x + 12}" y="{y + 52}" width="{room_w - 24}" height="7" rx="3.5" fill="#e1e6ec"/>'
                        f'<rect x="{x + 12}" y="{y + 52}" width="{(room_w - 24) * n_d / max(1, n_all):.0f}" height="7" rx="3.5" fill="{edge}"/>'
                        f'<text x="{x + room_w - 12}" y="{y + 28}" text-anchor="end" class="room">{n_d}/{n_all}</text></g>')
@@ -568,7 +568,44 @@ def passport(rotations, career):
     return "".join(out)
 
 
+def desk_list(problems, states):
+    """The floor plan as rows: shown on a phone, where the drawing's labels are too small to read."""
+    mark = {"done": "✓ done", "current": "▶ you are here", "locked": "🔒 later"}
+    return '<ul class="rows">' + "".join(f'<li class="{st}"><b>{E(p["id"])} {E(p["title"])}</b><span>{mark[st]}</span></li>'
+                                         for p, st in zip(problems, states)) + "</ul>"
+
+
+def floor_list(rotations, career, games, here):
+    """The building as rows, for a phone."""
+    from play import department_open, letters
+    out = []
+    for r in reversed([r for r in rotations if r["key"] in games]):
+        g, p = games[r["key"]]
+        st = "done" if r["key"] in career["stamps"] else "current" if r["key"] == here else "open" if department_open(r) else "locked"
+        rooms = []
+        for v in letters(g):
+            ids = [m["id"] for q in g["problems"] if q["letter"] == v for m in q["missions"]]
+            level = g["variants"].get(v, {}).get("level", v)
+            rooms.append(f"{level} ✓" if v in p["variants_passed"] else f"{level} {sum(i in p['done'] for i in ids)}/{len(ids)}")
+        mark = {"done": "✓ ", "current": "▶ ", "open": "", "locked": "🔒 "}[st]
+        out.append(f'<li class="{st}"><b>{mark}{E(r["name"])}</b><span>{E(" · ".join(rooms))}</span></li>')
+    return '<ul class="rows">' + "".join(out) + "</ul>"
+
+
 EXTRA_CSS = """
+.donext{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 24px;background:#fff3c4;border-bottom:2px solid #d8a800}
+.donext p{margin:0;font-size:16px;font-weight:600;flex:1 1 320px}.donext .tag{background:var(--brand-ink);color:#fff;border-radius:4px;padding:2px 9px}
+.donext .cmd{display:inline-flex;background:#1c2430;border-radius:6px;overflow:hidden}.donext code{color:#fff;font:14px var(--mono);padding:9px 12px}
+.donext button{border:0;background:#1f6fb2;color:#fff;font:600 14px var(--font);padding:0 14px;min-height:40px;cursor:pointer}
+.donext button:focus-visible{outline:3px solid #1c2430;outline-offset:-4px}.donext .alt{flex:1 0 100%;font-size:13px;font-weight:400}
+.wide{grid-column:1/-1}.key{margin:10px 0 0}
+.rows{display:none;list-style:none;margin:0;padding:0}.rows li{display:flex;justify-content:space-between;gap:10px;padding:9px 10px;border-left:4px solid #c4ccd6;margin-bottom:6px;background:var(--bg);border-radius:4px}
+.rows li.done{border-color:var(--good)}.rows li.current{border-color:var(--info);background:#e5f0fa}.rows span{color:var(--muted);text-align:right}
+.calls{list-style:none;margin:0;padding:0}.calls li{border-left:3px solid #6b4fb3;padding:2px 10px;margin:8px 0}.calls b{display:block}.calls span{font-size:13px}
+.signed{margin:2px 0;color:var(--good);font-weight:600}main .banner{margin:0}
+.words summary{cursor:pointer;font-weight:600;color:var(--info);padding:6px 0}.words dl{margin:4px 0;font-size:13px}.words dt{font-weight:600}.words dd{margin:0 0 6px}
+@media (max-width:700px){.plan,main .building{display:none}.rows{display:block}.top{gap:8px 18px;padding:10px 14px}.top .kp:nth-of-type(n+4){display:none}
+main{padding:12px}.donext{padding:10px 14px}.donext p{font-size:15px;flex-basis:100%}.idrow{grid-template-columns:1fr!important}.idcard,.laptop svg{max-width:240px}}
 .building{width:100%;height:auto;display:block}.sign{font:800 14px var(--font);fill:#fff;letter-spacing:3px}
 .floor-name{font:700 15px var(--font)}.room-name{font:700 13px var(--font)}
 .passport{width:100%;height:auto}.pp-title{font:700 12px var(--font);fill:#8a6d4a;letter-spacing:2px}
@@ -622,7 +659,7 @@ def _state(rot, g, p, career):
 
 
 def render_page(rotations, career, games, here):
-    from play import career_title, career_xp, pstate, rel, who
+    from play import calls_made, career_title, career_xp, last_time, next_step, pstate, rel, who, words_in
     rot = next(r for r in rotations if r["key"] == here)
     g, p = games[here]
     add_looks(g.get("looks"))
@@ -656,11 +693,14 @@ def render_page(rotations, career, games, here):
             card = (f'<p><b>Decision card: {E(m["card"]["title"])}.</b> ' +
                     (f'Your call: {E(m["card"]["options"][st["card"]]["label"])}.' if st["card"] is not None
                      else 'Make your call with <code>python play.py card</code>.') + '</p>')
+        words = words_in(s["prob"], m)
+        gloss = (f'<details class="words"><summary>Words in this mission ({len(words)})</summary><dl>'
+                 + "".join(f"<dt>{E(a)}</dt><dd>{E(b)}</dd>" for a, b in words) + "</dl></details>") if words else ""
         inbox = (f'<div class="mail">{portrait(sender, mood)}<div class="who"><b>{E(who(g, sender))}</b>'
                  f'<span class="mood {mood}">{ {"pleased": "☺ pleased", "neutral": "– neutral", "concerned": "! concerned"}[mood]}</span></div></div>'
-                 f'<div class="subject">{E(m["id"])} · {E(m["title"])}{chips}</div><p class="ask">{E(m["ask"])}</p><ol>{steps}</ol>{card}'
+                 f'<div class="subject">{E(s["prob"]["id"] if m.get("boss") else m["id"])} · {E(m["title"].replace("BOSS: ", ""))}{chips}</div><p class="ask">{E(m["ask"])}</p><ol>{steps}</ol>{card}{gloss}'
                  + ('<p><b>Stuck?</b> Run <code>python play.py hint</code>.</p>' if s["stuck"] >= 3 else "")
-                 + f'<div class="path">{E(rel(s["folder"])).replace("/", "/<wbr>")}/</div>')
+                 + f'<div class="path">Folder: {E(rel(s["folder"])).replace("/", "/<wbr>")}/</div>')
     else:
         msg = g["signed_off"][s["v"]] if s["passed"] else "Every mission is done. Run python play.py review."
         inbox = (f'<div class="mail">{portrait(reviewer, "pleased")}<div class="who"><b>{E(who(g, reviewer))}</b>'
@@ -669,6 +709,13 @@ def render_page(rotations, career, games, here):
     comic = (f'<section class="card"><div class="risk-head"><h2>Latest comic</h2><a class="gallery-link" href="gallery.html">'
              f'all {len(strips)} in the gallery →</a></div>{strip_html(strips[-1])}</section>') if strips else ""
     notes = "".join(f"<li>{E(x)}</li>" for x in s["notes"]) or "<li>Nothing to flag. Keep it that way.</li>"
+    step = next_step(rot, g, p, career)
+    back = last_time(p)
+    calls = "".join(f'<li><b>{E(q["id"])} {E(t)}</b><span>You said: {E(o)}</span></li>' for q, t, o in calls_made(g, p))
+    calls = (f'<section class="card"><h2>Your calls</h2><p class="muted small">The judgements you made on this floor. '
+             f'Could you defend each one in two sentences?</p><ul class="calls">{calls}</ul></section>') if calls else ""
+    signed = "".join(f'<p class="small signed">✓ {E(g["variants"][k]["level"])} ({E(k)}) signed off: {x["score"]:.0%}, {E(x["rating"])}</p>'
+                     for k, x in (p.get("results") or {}).items() if k in p["variants_passed"])
     client = g.get("variants", {}).get(s["v"], {}).get("client", g.get("client", ""))
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{E(rot["name"])}: the office</title>
@@ -680,24 +727,39 @@ def render_page(rotations, career, games, here):
 <div class="kp"><span class="muted">Rank</span><b>{E(s["rank"])}</b></div>
 <div class="kp"><span class="muted">XP (career)</span><b>{career_xp()}</b></div>
 <div class="kp"><span class="muted">Title</span><b>{E(career_title(career))}</b></div>
-<div class="next" title="Run this in your terminal after saving">python play.py</div></header>
-<main><section class="card" style="grid-column:1/-1"><h2>The building</h2>
-<p class="muted" style="margin:0 0 6px">One floor per department, worked from the ground up. Sign off a floor's Core (A) to open its Advanced (B) and the next floor's Core; sign off both variants for a passport stamp.</p>
-{building(rotations, career, games, here)}</section>
-<div class="col"><section class="card"><h2>{E(rot["name"])} floor · <span class="variant">{E(s["variant"])}</span></h2>
+</header>
+<section class="donext" aria-label="What to do next"><b class="tag">Next</b><p>{E(step["do"])}</p>
+<span class="cmd"><code id="cmd">{E(step["cmd"])}</code><button type="button" id="copy">Copy</button></span>
+{f'<p class="alt">{E(step["or"])}</p>' if step["or"] else ""}</section>
+<main>{f'<p class="banner">{E(back)}</p>' if back else ""}
+<div class="col"><section class="card"><h2>Inbox</h2>{inbox}</section>
+<section class="card"><h2>{E(rot["name"])} floor · <span class="variant">{E(s["variant"])}</span></h2>
 <p class="muted" style="margin:0 0 6px">One desk per problem. Clear a boss with the habits and you move one desk closer to {E(boss_room)}.</p>
-{floor_plan(s["probs"], states, finished, "Signed off!" if s["passed"] else "Ready for review", boss_room)}</section>
-<section class="card"><h2>Missions</h2>{track(s["probs"], p["done"], m["id"] if m else None)}</section>
-{kpi_card(s["kpi"], s["passed"])}
-<section class="card"><h2>Staff ID, stickers and passport</h2><div class="idrow">{id_card(g["ranks"], p["rank"], career_xp(), rot["name"], rot["name"].upper())}
-{stickers(s["badges"], [b[0] for b in ALL_BADGES])}</div>{passport(rotations, career)}</section></div>
-<div class="col"><section class="card"><h2>Inbox</h2>{inbox}</section>{comic}
+{desk_list(s["probs"], states)}{floor_plan(s["probs"], states, finished, "Signed off!" if s["passed"] else "Ready for review", boss_room)}</section>
+<section class="card"><h2>Missions</h2>{track(s["probs"], p["done"], m["id"] if m else None)}
+<p class="muted small key">✓ done · ▶ now · empty: to do · ★ boss</p></section>
+{kpi_card(s["kpi"], s["passed"], signed)}</div>
+<div class="col">{comic}{calls}
 <section class="card"><div class="risk-head"><h2>Your desk</h2><b class="{level[1]}">{s["risk"]} / 100 · {E(level[0])}</b></div>
 <p class="muted small">Audit risk, lower is better. Typed numbers, checker flags and unwritten judgement calls raise it.</p>
 {desk_svg}{gauge}<ul class="notes">{notes}</ul></section></div>
+<section class="card wide"><h2>The building</h2>
+<p class="muted" style="margin:0 0 6px">One floor per department, from the ground up. Sign off Core (A) to open Advanced (B) and the next floor. Both together earn the passport stamp.</p>
+{floor_list(rotations, career, games, here)}{building(rotations, career, games, here)}</section>
+<section class="card wide"><h2>Staff ID, stickers and passport</h2><div class="idrow">{id_card(g["ranks"], p["rank"], career_xp(), rot["name"], rot["name"].upper())}
+{stickers(s["badges"], [b[0] for b in ALL_BADGES])}
+<div>{passport(rotations, career)}</div></div></section>
 <p class="foot">Updated {datetime.now():%d %b %Y, %H:%M}. This page redraws every time you run python play.py: refresh the tab to see it.
 Larkspur, Corvane and everyone in them are fictional.</p>
-</main></body></html>"""
+</main><script>
+document.getElementById("copy").onclick = async (e) => {{
+  const t = document.getElementById("cmd").textContent
+  try {{ await navigator.clipboard.writeText(t) }} catch {{
+    const s = getSelection(); s.removeAllRanges(); const r = document.createRange()
+    r.selectNodeContents(document.getElementById("cmd")); s.addRange(r); document.execCommand("copy") }}
+  e.target.textContent = "Copied"; setTimeout(() => {{ e.target.textContent = "Copy" }}, 1500)
+}}
+</script></body></html>"""
 
 
 def first_name_of(g, key):

@@ -17,3 +17,4 @@ cat_sims.csv
 joint_sims.csv
 capital/B_internal_model/01_premium_risk/premium_losses.png
 capital/B_internal_model/02_cat_risk/cat_ep_curve.png
+*/progress_before_reset.json

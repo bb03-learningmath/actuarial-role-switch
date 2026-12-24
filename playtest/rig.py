@@ -25,8 +25,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 FOLDERS = ("pricing", "claims-analytics", "reinsurance", "capital")
 HELP = """GAME COMMANDS (exactly what a real player types after `python play.py`):
-  play | status | hint | card [n] | open | office | review | rate N ready|edits|notyet | redo N | switch [dept] | reset
-  Answer a prompt with "<":  "reset < yes"   "card < 2"
+  play | status | hint | card [n] | open | office | review | rate N ready|edits|notyet | redo N | undo | calls | mission | words [word] | switch [dept] | reset
+  Answer a prompt with "<":  "reset < yes"   "redo 1 < yes"   "card < 2"
 STAND-INS for the learner's own spreadsheet and Python work (not part of the game):
   work next         finish and save the work for the current mission
   work all          finish and save the whole current problem, boss included
@@ -46,8 +46,9 @@ def build(base):
     t = base / "template"
     shutil.rmtree(t, ignore_errors=True)
     t.mkdir(parents=True)
-    for f in ("play.py", "office.py", "README.md"):
-        shutil.copy(REPO / f, t / f)
+    for f in ("play.py", "office.py", "README.md", "glossary.json"):
+        if (REPO / f).exists():
+            shutil.copy(REPO / f, t / f)
     for extra in REPO.glob("game_*.py"):
         shutil.copy(extra, t / extra.name)
     (t / "checks").mkdir()
@@ -237,6 +238,7 @@ class Game:
         self.rig["log"].append(line)
         self.save()
         before = self.snapshot()
+        attempts = {f"{r['key']}_{q}": s.get("attempt", 1) for r in self.P.ROTATIONS for q, s in self.P.load_progress(r)["problems"].items()}
         buf, stdin = io.StringIO(), sys.stdin
         sys.stdin = io.StringIO(answer.strip() + "\n") if answer else io.StringIO("")
         try:
@@ -250,11 +252,16 @@ class Game:
         finally:
             sys.stdin = stdin
         out = buf.getvalue()
-        if head == "redo" and "Redo " in out:
+        if head in ("redo", "undo"):  # the learner's files change with the game: follow them
             rot, game, prog, *_ = self.where()
             for p in game["problems"]:
-                if out.startswith(f"Redo {p['id']} "):
-                    self.rig["work"].pop(f"{rot['key']}_{p['id']}", None)
+                k, n = f"{rot['key']}_{p['id']}", prog["problems"].get(p["id"], {}).get("attempt", 1)
+                if n != attempts.get(k, 1):
+                    shelf = self.rig.setdefault("shelf", {})
+                    if head == "redo":
+                        shelf[k] = self.rig["work"].pop(k, None)
+                    elif shelf.get(k):
+                        self.rig["work"][k] = shelf.pop(k)
             self.save()
         self.check(line, head, a, out, before)
         return out
@@ -265,8 +272,8 @@ class Game:
     def check(self, line, head, args, out, before):
         bad = lambda what, d="": self.problems.append((line, what, d))  # noqa: E731
         P = self.P
-        if re.search(r"\bnan\b|\bNone\b(?! of)|\bundefined\b|\{[a-z_]+\}", out):
-            bad("odd text on screen", re.search(r".*(?:\bnan\b|\bNone\b(?! of)|\bundefined\b|\{[a-z_]+\}).*", out).group(0))
+        if re.search(r"\bnan\b|\bNone\b(?! of| yet)|\bundefined\b|\{[a-z_]+\}", out):
+            bad("odd text on screen", re.search(r".*(?:\bnan\b|\bNone\b(?! of| yet)|\bundefined\b|\{[a-z_]+\}).*", out).group(0))
         for ln in out.splitlines():
             if "office.html wasn't redrawn" in ln:
                 bad("office page failed", ln)
@@ -298,8 +305,8 @@ class Game:
         f = self.root / "office.html"
         if head == "play" and f.exists():
             t = to_text(f.read_text(encoding="utf-8"))
-            if re.search(r"\bnan\b|\bNone\b(?! of)|\bundefined\b", t):
-                bad("odd text on the page", re.search(r".*(?:\bnan\b|\bNone\b(?! of)|\bundefined\b).*", t).group(0))
+            if re.search(r"\bnan\b|\bNone\b(?! of| yet)|\bundefined\b", t):
+                bad("odd text on the page", re.search(r".*(?:\bnan\b|\bNone\b(?! of| yet)|\bundefined\b).*", t).group(0))
             shown = re.search(r"XP \(career\)\s+(\d+)", t)
             if shown and int(shown.group(1)) != P.career_xp():
                 bad("page and state show different XP", shown.group(1))

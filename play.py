@@ -3,6 +3,8 @@ The game layer for the role tracks: rotations, missions, XP, ranks, decision car
 
     python play.py             check your current mission, collect XP, see what's next
     python play.py status      show progress without checking anything
+    python play.py mission     read the current mission in full again
+    python play.py words [W]   what the trade words of this problem mean, or look up one word
     python play.py hint        show the next hint for the current problem (costs the "no hints" bonus)
     python play.py card        answer the decision card for the current boss
     python play.py open        open the current problem's workbook in Excel
@@ -10,6 +12,8 @@ The game layer for the role tracks: rotations, missions, XP, ranks, decision car
     python play.py review      end-of-variant review: pass Core (A) to open Advanced (B), pass B for the stamp
     python play.py rate N S    record your manager's Status for problem N: ready, edits or notyet
     python play.py redo N      start problem N again from a fresh starter (keeps your old files)
+    python play.py undo        take back the last redo or reset in this department
+    python play.py calls       every judgement call you've made here, ready to defend
     python play.py switch [R]  list departments, or move to R (pricing, claims, reinsurance, capital)
     python play.py reset       start the current rotation's game again (asks first; your files stay)
 
@@ -61,7 +65,7 @@ ROTATIONS = [
 ]
 CAREER_TITLES = ["New joiner", "Specialist", "Two-role analyst", "Three-role analyst", "Generalist actuary"]
 RATINGS = ["Developing", "Solid", "Strong", "Exceptional"]
-COMMANDS = ("play", "status", "hint", "card", "open", "office", "review", "rate", "redo", "switch", "reset", "help")
+COMMANDS = ("play", "status", "mission", "words", "hint", "card", "open", "office", "review", "rate", "redo", "undo", "calls", "switch", "reset", "help")
 STATUS_POINTS = {"ready": 2, "edits": 1, "notyet": 0}
 STATUS_TEXT = {"ready": "Ready to send", "edits": "Ready after small edits", "notyet": "Not yet"}
 WORK_FILES = ("starter.xlsx", "starter.py", "memo.md", "reply.md", "cfo_summary.md",
@@ -217,6 +221,73 @@ def current(game, prog):
 
 def whole(text):
     return text.isascii() and text.isdigit()
+
+
+def next_step(rot, game, prog, career):
+    """The one thing to do now, for the last line of every screen and the bar on the office page.
+
+    {"do": a sentence, "cmd": the command that goes with it, "or": an alternative (may be empty)}
+    """
+    def step(do, cmd="", other=""):
+        return {"do": do, "cmd": f"python play.py {cmd}".strip(), "or": other}
+    prob, m = current(game, prog)
+    v = active_variant(game, prog)
+    if prob is None and v in prog["variants_passed"]:
+        def left(r):
+            g, p = load_game(r), prog if r is rot else load_progress(r)
+            return built(r) and department_open(r) and not set(letters(g)) <= set(p["variants_passed"])
+        i = ROTATIONS.index(rot)
+        nxt = next((r for r in ROTATIONS[i + 1:] + ROTATIONS[:i] if left(r)), None)
+        if nxt:
+            return step(f"{rot['name']} is signed off. Take the lift to {nxt['name']}.", f"switch {nxt['key']}")
+        return step("Every floor is signed off: you've finished the placement. Have a look round your office.", "office")
+    if prob is None:
+        plan = prog.get("redo_plan") or []
+        if plan and prog.get("plan_open"):
+            return step(f"The review wasn't passed. Redo {plan[0]}, your weakest problem, then ask for the review again.", f"redo {plan[0]}")
+        return step(f"Every mission in {info_level(game, v)} is done. Ask {first_name(game, game['reviewer'])} for the review.", "review")
+    st, last = prog["problems"].get(prob["id"], {}), prog.get("last") or {}
+    waiting = last.get("waiting") if last.get("problem") == prob["id"] else None
+    if st.get("boss_passed"):
+        why = (st.get("why") or ["a habit is missing"])[0]
+        return step(f"Boss cleared, promotion on hold. Fix this and save: {tidy(why)}.")
+    if waiting == "card" and st.get("card") is None:
+        return step("Your work passes every check. Make your call on the decision card.", "card")
+    if waiting == "mismatch":
+        return step("Your card and your files disagree. Change either one, save, then check again.", "", "Change the card: python play.py card")
+    other = ""
+    if not any(x["id"] in prog["done"] for x in problems_of(game, v)[0]["missions"]) and v != letters(game)[0]:
+        nxt = next_department(rot)
+        if nxt and built(nxt) and department_open(nxt) and not load_progress(nxt)["variants_passed"]:
+            other = f"Or leave Advanced for later and take the lift to {nxt['name']}: python play.py switch {nxt['key']}"
+    return step(f"Do {m['id']}, {m['title'].replace('BOSS: ', '')}. Save and close your file, then check it.", "", other)
+
+
+def info_level(game, v):
+    return f"{game.get('variants', {}).get(v, {}).get('level', v)} ({v})"
+
+
+def last_time(prog, now=None):
+    """A reminder after half a day or more away, or None."""
+    log = prog.get("log") or []
+    if not log:
+        return None
+    then = datetime.fromisoformat(log[-1]["at"])
+    if ((now or datetime.now()) - then).total_seconds() < 12 * 3600:
+        return None
+    day = [x for x in log if x["at"][:10] == log[-1]["at"][:10]]
+    names = list(dict.fromkeys(x["problem"] for x in day))
+    return f"Welcome back. Last time, {then.day} {then:%B}, you worked on {' and '.join(names)} and earned {sum(x['xp'] for x in day)} XP."
+
+
+def show_next(rot, game, prog, career):
+    s = next_step(rot, game, prog, career)
+    print("=" * 72)
+    print(f" NEXT  {s['do']}")
+    print(f"       > {s['cmd']}")
+    if s["or"]:
+        print(f"       {s['or']}")
+    print("=" * 72)
 
 
 def find_problem(game, prog, arg):
@@ -525,16 +596,17 @@ def bar(value, total, width=24):
     return "#" * n + "." * (width - n)
 
 
-def header(rot, game, prog, career, v=None):
+def header(rot, game, prog, career, v=None, full=False):
     v = v or active_variant(game, prog)
     probs = problems_of(game, v)
     n_m = sum(len(p["missions"]) for p in probs)
     n_d = sum(m["id"] in prog["done"] for p in probs for m in p["missions"])
     print("=" * 72)
-    print(f" ACTUARIAL ROLE SWITCH  |  {career_title(career)}  |  career XP {career_xp()}  |  stamps {len(career['stamps'])}/4")
+    if full:
+        print(f" ACTUARIAL ROLE SWITCH  |  {career_title(career)}  |  {career_xp()} XP in all  |  stamps {len(career['stamps'])}/4")
     print(f" {rot['name']} · {variant_label(game, v)}")
-    print(f" {rank_name(game, prog)}  |  {prog['xp']} XP  |  missions {n_d}/{n_m} [{bar(n_d, n_m)}]")
-    print("=" * 72)
+    print(f" {rank_name(game, prog)}  |  {prog['xp']} XP  |  missions {n_d}/{n_m} [{bar(n_d, n_m, 20)}]")
+    print(LINE)
 
 
 def say(game, line):
@@ -546,28 +618,58 @@ def present_files(folder):
     return [f for f in WORK_FILES if (folder / f).exists()]
 
 
-def show_mission(rot, game, prog, prob, m):
+def glossary():
+    p = ROOT / "glossary.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def words_in(prob, m):
+    """[(term, meaning)] for the trade words a mission uses, in the order they appear."""
+    text = " ".join([m["title"], m["ask"], *m.get("how", [])])
+    if m is prob["missions"][0]:
+        text = " ".join(prob.get("intro", [])) + " " + text
+    if m.get("card"):
+        text += " " + m["card"]["title"] + " " + m["card"]["text"]
+    hits = [(re.search(rx, text), entry) for rx, entry in glossary().items()]
+    return [tuple(e) for h, e in sorted(((h, e) for h, e in hits if h), key=lambda x: x[0].start())]
+
+
+def mission_name(prob, m):
+    title = m["title"].replace("BOSS: ", "")
+    return f"BOSS {prob['id']}: {title}" if m.get("boss") else f"MISSION {m['id']}: {title}"
+
+
+def show_mission(rot, game, prog, prob, m, brief=False):
+    """The mission in full the first time. After that (brief=True) one line: `play.py mission` shows it all again."""
     folder = problem_folder(rot, prob)
     st = pstate(prog, prob["id"])
+    if brief:
+        print(f" {mission_name(prob, m)}   (read it again: python play.py mission)")
+        return
+    prog.setdefault("seen", [])
+    if m["id"] not in prog["seen"]:
+        prog["seen"].append(m["id"])
     if m is prob["missions"][0] and prob.get("intro"):
         print(f" PROBLEM {prob['id']}: {prob['title']}   ({rel(folder)})")
         for line in prob["intro"]:
             say(game, line)
         print(LINE)
-    tag = "BOSS" if m.get("boss") else "MISSION"
-    print(f" {tag} {m['id']}: {m['title'].replace('BOSS: ', '')}   [{m['xp']} XP]")
-    print(f" From {who(game, m['from'])}:")
+    print(f" {mission_name(prob, m)}   [{m['xp']} XP]   from {who(game, m['from'])}")
     print(f"   {m['ask']}" if '"' in m["ask"] else f"   \"{m['ask']}\"")  # some asks quote a letter themselves
     for h in m.get("how", []):
         print(f"   - {h}")
     if m.get("card"):
         c = m["card"]
         if st["card"] is None:
-            print(f" DECISION CARD: {c['title']}  ->  python play.py card")
+            print(f" Decision card: {c['title']}  (python play.py card)")
         else:
             print(f" Your call: {c['options'][st['card']]['label']}")
-    print(f" Work in: {rel(folder)}/  ({', '.join(present_files(folder))})")
-    print(f" Brief: {rel(folder / 'brief.md')}    Full checker: python check.py {rot['key']} {prob['letter']} {prob['n']}")
+    known = prog.setdefault("words", [])
+    new = [w for w in words_in(prob, m) if w[0] not in known][:3]
+    for term, meaning in new:
+        print(f"   {term} = {meaning}")
+        known.append(term)
+    print(f" Files: {rel(folder)}/  ({', '.join(['brief.md', *present_files(folder)])})")
 
 
 # ------------------------------------------------------------------ the main check
@@ -575,21 +677,7 @@ def play(rot, game, prog, career):
     prob, m = current(game, prog)
     if prob is None:
         header(rot, game, prog, career)
-        v = active_variant(game, prog)
-        if rot["key"] in career["stamps"]:
-            print(" " + game["signed_off"][letters(game)[-1]])
-        elif v in prog["variants_passed"]:
-            print(" " + game["signed_off"][v])
-            nxt = next_department(rot)
-            if nxt and built(nxt):
-                print(f" Next floor: python play.py switch {nxt['key']}")
-        else:
-            plan = [p for p in prog.get("redo_plan", []) if not pstate(prog, p)["redo"]]
-            if plan:
-                print(f" Development plan: python play.py redo {plan[0]}, then python play.py review")
-            else:
-                print(f" Every mission in {variant_label(game, v)} is done. Run: python play.py review")
-        print("=" * 72)
+        show_next(rot, game, prog, career)
         draw(rot, game, prog, career)
         return
     st = pstate(prog, prob["id"])
@@ -607,7 +695,7 @@ def play(rot, game, prog, career):
     lines, todo, earned = [], [], 0
     xp_on = not st["redo"]
     first_open = None
-    waiting = False  # the work is right and only the decision card is open: hints wouldn't help
+    waiting = None  # "card" or "mismatch": the work is right and only the call is open, so hints wouldn't help
     pre_done = set(prog["done"])
     for mm in prob["missions"]:
         if mm["id"] in prog["done"]:
@@ -620,14 +708,14 @@ def play(rot, game, prog, career):
                 first_open = first_open or mm
                 continue
             if state == "done" and mm.get("card") and st["card"] is None:
-                lines.append(" Every check passes. Make your call on the decision card to clear the boss: python play.py card")
-                waiting = True
+                lines.append(" Every check passes. The boss is waiting for your call on the decision card.")
+                waiting = "card"
                 first_open = first_open or mm
                 continue
             mismatch = card_mismatch(rot, prob, mm["card"], st["card"], results) if mm.get("card") else None
             if state == "done" and mismatch:
                 lines.append(f" {first_name(game, game['reviewer'])}: {mismatch} Make your files and your call agree.")
-                waiting = True
+                waiting = "mismatch"
                 if seen_before:  # a check that found something wrong is a try
                     st["boss_runs"] += 1
                 first_open = first_open or mm
@@ -654,7 +742,7 @@ def play(rot, game, prog, career):
             earned += gain
             prog["done"].append(mm["id"])
             detail = " + ".join(f"{x} {lab}" for x, lab in parts) if xp_on else "redo: no XP"
-            lines.append(f"  [x] {mm['id']} {mm['title']}  +{gain} XP  ({detail})")
+            lines.append(f"  [x] {mission_name(prob, mm)}  +{gain} XP  ({detail})")
             for s in mm.get("story", []):
                 k, _, t = s.partition(": ")
                 lines.append(f"   {first_name(game, k)}: \"{t}\"")
@@ -685,41 +773,43 @@ def play(rot, game, prog, career):
             if xp_on:
                 prog["rank"] = min(prog["rank"] + 1, len(game["ranks"]) - 1)
                 lines.append(f"  PROMOTED: you are now {rank_name(game, prog)}.")
-            lines.append(f"  Next: say 'review {rot['folder']} {prob['letter']} {prob['n']}' to Claude for "
-                         f"{first_name(game, game['reviewer'])}'s review, then python play.py rate {prob['id']} <ready|edits|notyet>.")
+            lines.append(f"  Optional: say 'review {rot['folder']} {prob['letter']} {prob['n']}' to Claude for "
+                         f"{first_name(game, game['reviewer'])}'s feedback, then python play.py rate {prob['id']} <ready|edits|notyet>.")
         else:
             lines.append(f"  Boss cleared, but promotion is ON HOLD: {first_name(game, game['reviewer'])} wants "
                          f"{game['habit_gate']} of 3 habits.")
             lines += habit_lines(h, typed, flags)
-            lines.append("  Fix it, save, and run python play.py again.")
 
+    back = last_time(prog)
     st["stuck"] = 0 if earned or st["boss_passed"] or waiting else st["stuck"] + 1
     prog["xp"] += earned
     if earned:
         prog["log"].append({"at": datetime.now().isoformat(timespec="minutes"), "problem": prob["id"], "xp": earned})
-    prog["last"] = {"problem": prob["id"], "habits": h, "typed": typed, "flags": flags}
+    prog["last"] = {"problem": prob["id"], "habits": h, "typed": typed, "flags": flags, "waiting": waiting}
     nxt_prob, nxt = current(game, prog)
     if nxt_prob is not None and nxt_prob["id"] != prob["id"]:
         intro_strip(game, prog, nxt_prob)
     save_progress(rot, prog)
 
     header(rot, game, prog, career)
-    if earned:
+    if back:
+        print(f" {back}")
+    if earned and sum("XP" in ln and ln.startswith("  [x]") for ln in lines) > 1:
         print(f" +{earned} XP")
     for ln in lines:
         print(ln)
-    print(LINE)
     if nxt is not None:
-        show_mission(rot, game, prog, nxt_prob, nxt)
+        if lines or earned:
+            print(LINE)
+        show_mission(rot, game, prog, nxt_prob, nxt, brief=nxt["id"] in prog.get("seen", []))
+        save_progress(rot, prog)
         if todo and nxt_prob["id"] == prob["id"]:
             print(" Still to fix:")
             for ln in todo:
                 print(ln)
         if st["stuck"] >= 3 and nxt_prob["id"] == prob["id"]:
             print(" Three checks without progress. A nudge: python play.py hint")
-    else:
-        print(f" Every mission in {variant_label(game, active_variant(game, prog))} is done. Run: python play.py review")
-    print("=" * 72)
+    show_next(rot, game, prog, career)
     draw(rot, game, prog, career)
 
 
@@ -735,8 +825,38 @@ def habit_lines(h, typed, flags):
 
 
 # ------------------------------------------------------------------ commands
+def cmd_mission(rot, game, prog, career):
+    prob, m = current(game, prog)
+    if m:
+        show_mission(rot, game, prog, prob, m)
+        print(f" Full checker: python check.py {rot['key']} {prob['letter']} {prob['n']}")
+        words = words_in(prob, m)
+        if words:
+            print(" Words: " + ", ".join(w[0] for w in words) + "  (python play.py words)")
+        save_progress(rot, prog)
+    show_next(rot, game, prog, career)
+
+
+def cmd_words(rot, game, prog, career, args):
+    """`words`: the trade words of this problem. `words tail`: look one up. `words all`: the whole list."""
+    ask = " ".join(args).lower()
+    prob, _ = current(game, prog)
+    every = [tuple(e) for e in glossary().values()]
+    if ask and ask != "all":
+        found = [w for w in every if ask in w[0].lower()] or [w for w in every if ask in w[1].lower()]
+        if not found:
+            print(f"'{ask}' isn't in the list. See it all with: python play.py words all")
+    elif ask == "all" or prob is None:
+        found = sorted(every, key=lambda w: w[0].lower())
+    else:
+        found = list(dict.fromkeys(w for m in prob["missions"] for w in words_in(prob, m)))
+        print(f" Words in {prob['id']} {prob['title']}  (one word: python play.py words tail, everything: python play.py words all)")
+    for term, meaning in found:
+        print(f"   {term}: {meaning}")
+
+
 def cmd_status(rot, game, prog, career):
-    header(rot, game, prog, career)
+    header(rot, game, prog, career, full=True)
     open_v = unlocked(game, prog)
     for v in letters(game):
         mark = "signed off" if v in prog["variants_passed"] else ("open" if v in open_v else "being built" if being_built(game, v) else "locked")
@@ -755,8 +875,10 @@ def cmd_status(rot, game, prog, career):
     prob, m = current(game, prog)
     if m:
         print(LINE)
-        show_mission(rot, game, prog, prob, m)
-    print("=" * 72)
+        if last_time(prog):
+            print(f" {last_time(prog)}")
+        show_mission(rot, game, prog, prob, m, brief=True)
+    show_next(rot, game, prog, career)
 
 
 def hint_blocks(folder):
@@ -830,6 +952,7 @@ def cmd_card(rot, game, prog, career, args=()):
         save_progress(rot, prog)
         print(f" Noted: {card['options'][st['card']]['label']}.")
         print(" Make your files match, write your reason where the brief asks, save, and run python play.py.")
+        draw(rot, game, prog, career)
     elif ans:
         print(f" '{ans}' isn't an option: pick a number from 1 to {len(card['options'])}. Nothing was changed.")
 
@@ -890,6 +1013,8 @@ def cmd_review(rot, game, prog, career):
     frac, habit_share, rating, n_done, n_all = k
     passed = passes(game, k)
     newly = passed and v not in prog["variants_passed"]
+    if passed:
+        prog.setdefault("results", {})[v] = {"score": round(frac, 3), "rating": rating}
     if newly:
         prog["variants_passed"].append(v)
         last = all(x in prog["variants_passed"] for x in letters(game))
@@ -903,7 +1028,7 @@ def cmd_review(rot, game, prog, career):
                     "caption": f"{rot['name']} · {info.get('level', v)} review",
                     "say": f"{rating}. Habits at {habit_share:.0%}. I'm signing it.", "prop": "stamp",
                     "stamp": "STAMPED" if last else "SIGNED"}])
-    header(rot, game, prog, career, v)
+    header(rot, game, prog, career, v, full=True)
     print(f" REVIEW: {variant_label(game, v)}, with {who(game, game['reviewer'])}")
     print(LINE)
     for p in problems_of(game, v):
@@ -915,7 +1040,7 @@ def cmd_review(rot, game, prog, career):
         h = st["habits"] or {}
         tags = [t for t, ok in (("first try", st["first_try"]), ("no hints", st["hints"] == 0),
                                 ("stated", h.get("stated")), ("linked", h.get("linked")), ("no flags", h.get("clean"))) if ok]
-        s = f", {STATUS_TEXT[st['status']]}" if st["status"] else ", not yet rated"
+        s = f", {STATUS_TEXT[st['status']]}" if st["status"] else ""
         print(f"  {p['id']}  {p['title']:<26} {a:g}/{b}  ({', '.join(tags) or '-'}{s})")
         if st.get("why"):
             print(f"      lost a point: {tidy('; '.join(st['why'][:2]))}")
@@ -931,7 +1056,10 @@ def cmd_review(rot, game, prog, career):
             print(f"  Career title: {career_title(career)}.")
         nxt = next_department(rot)
         if v == letters(game)[0] and nxt and built(nxt):
-            print(f"  The {nxt['name']} floor is open: python play.py switch {nxt['key']} (finish Advanced here whenever you like).")
+            print(f"  The {nxt['name']} floor is open too.")
+        calls = [c for c in calls_made(game, prog) if c[0]["letter"] == v]
+        if calls:
+            print(f"  You made {len(calls)} judgement calls on the way: python play.py calls")
         if unrated and rating != RATINGS[-1]:
             print(f"  (Optional: a manager Status on {', '.join(unrated)} also counts and can lift the rating.)")
     else:
@@ -940,10 +1068,10 @@ def cmd_review(rot, game, prog, career):
         prog["redo_plan"] = [p["id"] for p in weakest]
         print(f"  Not signed off yet: the bar is {bar_['min_rating']} with habits at {bar_['min_habits']:.0%}+.")
         print("  Development plan: " + " and ".join(f"{p['id']} ({p['title']})" for p in weakest) + ".")
-        print(f"  python play.py redo {weakest[0]['id']} keeps your old files and starts that problem fresh.")
+        prog["plan_open"] = True
         if unrated:
             print(f"  Getting a manager Status on {', '.join(unrated)} (python play.py rate N S) also counts.")
-    print("=" * 72)
+    show_next(rot, game, prog, career)
     save_progress(rot, prog)
     draw(rot, game, prog, career)
 
@@ -968,7 +1096,8 @@ def cmd_rate(rot, game, prog, career, args):
         return
     st["status"] = args[1].lower()
     save_progress(rot, prog)
-    print(f"Recorded {prob['id']}: {STATUS_TEXT[st['status']]}.")
+    pts, top = problem_points(st)
+    print(f"Recorded {prob['id']}: {STATUS_TEXT[st['status']]}. It now scores {pts} of {top} in the review. XP and rank don't change.")
     draw(rot, game, prog, career)
 
 
@@ -995,17 +1124,28 @@ def cmd_redo(rot, game, prog, career, args):
         return
     folder = problem_folder(rot, prob)
     st = pstate(prog, prob["id"])
+    yes = any(a.lower() in ("yes", "-y", "--yes") for a in args[1:])
     if not st["boss_passed"]:  # a first clear must stay a first clear: redo clears pay no XP
         print(f"{prob['id']} isn't finished yet, so there is nothing to redo. Keep going: python play.py")
         return
     k = st["attempt"]
-    print(f"Redo {prob['id']} {prob['title']}. Close the files in Excel first.")
+    print(f"Redo {prob['id']} {prob['title']}")
+    print("  You keep:    all XP, your rank, your comics, and your old files (saved as *_attempt" + str(k) + ")")
+    print(f"  You clear:   the {len(prob['missions'])} ticks, hints, first try, card and manager Status of {prob['id']}")
+    print("  You get:     blank files, and a new score for the review. No new XP.")
+    print("  To go back:  python play.py undo")
+    if not yes and not confirmed("Close the files in Excel first. Type yes to go on: "):
+        print("Nothing was changed.")
+        return
+    prog["undo"] = {"problem": prob["id"], "attempt": k, "state": json.loads(json.dumps(st)), "plan_open": prog.get("plan_open", False),
+                    "done": [m["id"] for m in prob["missions"] if m["id"] in prog["done"]], "files": []}
     for name in WORK_FILES:
         f = folder / name
         if not f.exists():
             continue
         keep = folder / f"{f.stem}_attempt{k}{f.suffix}"
         shutil.copyfile(f, keep)
+        prog["undo"]["files"].append([name, keep.name])
         ok = git_original(f)
         if ok is None:
             f.unlink()
@@ -1015,9 +1155,11 @@ def cmd_redo(rot, game, prog, career, args):
               "couldn't restore it with git. Restore it yourself (git checkout -- <file>) or re-download it."))
     prog["done"] = [d for d in prog["done"] if not any(m["id"] == d for m in prob["missions"])]
     st.update({"boss_passed": False, "promoted": False, "boss_runs": 0, "hints": 0, "card": None, "first_try": False,
-               "redo": True, "attempt": k + 1, "status": None, "habits": None, "stuck": 0})
+               "redo": True, "attempt": k + 1, "status": None, "habits": None, "stuck": 0, "why": []})
+    prog["plan_open"] = False
     save_progress(rot, prog)
-    print("  Redo clears earn no XP and no rank, but the next review counts them. Run python play.py.")
+    show_next(rot, game, prog, career)
+    draw(rot, game, prog, career)
 
 
 def cmd_switch(career, args):
@@ -1051,22 +1193,109 @@ def cmd_switch(career, args):
     else:
         career["current"] = r["key"]
         save_career(career)
-        print(f"You're now in {r['name']}. Run python play.py.")
+        g, p = load_game(r), load_progress(r)
+        print(f"You're now in {r['name']}, working on {variant_label(g, active_variant(g, p))}.")
+        show_next(r, g, p, career)
+        draw(r, g, p, career)
 
 
 def cmd_reset(rot, game, prog, career):
-    try:
-        ans = input(f"Reset the {rot['name']} game (XP, missions, ranks, comics)? Your work files are not touched. Type yes: ")
-    except EOFError:
-        ans = ""
-    if ans.strip().lower() == "yes":
-        (ROOT / rot["folder"] / "progress.json").unlink(missing_ok=True)
-        if rot["key"] in career["stamps"]:
-            career["stamps"].remove(rot["key"])
-            save_career(career)
-        print("Reset. Run python play.py.")
-    else:
+    print(f"Reset the {rot['name']} game")
+    print("  You keep:    your work files, and every other department")
+    print("  You clear:   XP, ticks, rank, comics" + (" and the passport stamp" if rot["key"] in career["stamps"] else "") + f" of {rot['name']}")
+    print("  Note:        work that is already finished scores again at the next check")
+    print("  To go back:  python play.py undo")
+    if not confirmed("Type yes to go on: "):
         print("Nothing was reset.")
+        return
+    p, old = ROOT / rot["folder"] / "progress.json", ROOT / rot["folder"] / "progress_before_reset.json"
+    save_progress(rot, prog)
+    os.replace(p, old)
+    if rot["key"] in career["stamps"]:
+        career["stamps"].remove(rot["key"])
+    save_career(career)
+    prog = load_progress(rot)
+    show_next(rot, game, prog, career)
+    draw(rot, game, prog, career)
+
+
+def confirmed(question):
+    try:
+        return input(question).strip().lower() in ("yes", "y")
+    except EOFError:
+        return False
+
+
+def cmd_undo(rot, game, prog, career):
+    """Take back the last redo in this department, or its last reset."""
+    u = prog.get("undo")
+    old = ROOT / rot["folder"] / "progress_before_reset.json"
+    if u:
+        prob = next(p for p in game["problems"] if p["id"] == u["problem"])
+        folder, ids = problem_folder(rot, prob), [m["id"] for m in prob["missions"]]
+        now = pstate(prog, prob["id"])
+        if now["boss_passed"] and not confirmed(f"You have finished {prob['id']} again since that redo. Go back to the older attempt? "
+                                                "Both sets of files are kept. Type yes: "):
+            print("Nothing was changed.")
+            return
+        for name, keep in u["files"]:
+            f = folder / name
+            if not (folder / keep).exists():
+                print(f"  {name}: {keep} is gone, so this file stays as it is.")
+                continue
+            if f.exists():  # never lose what was done since the redo
+                shutil.copyfile(f, folder / f"{f.stem}_attempt{now['attempt']}{f.suffix}")
+            try:
+                shutil.copyfile(folder / keep, f)
+            except PermissionError:
+                print(f"  {name} is open in Excel: close it and run python play.py undo again.")
+                return
+        prog["done"] = [d for d in prog["done"] if d not in ids] + u["done"]
+        back = dict(u["state"], attempt=now["attempt"] + 1)  # a later redo must not overwrite kept files
+        prog["problems"][prob["id"]] = back
+        prog["plan_open"] = u.get("plan_open", False)
+        prog["last"] = {}
+        prog.pop("undo")
+        save_progress(rot, prog)
+        print(f"{prob['id']} is back as it was before the redo: files, ticks and score.")
+    elif old.exists():
+        since, prog = prog, json.loads(old.read_text(encoding="utf-8"))
+        old.write_text(json.dumps(since, indent=1), encoding="utf-8")  # swap: a second undo brings the newer game back
+        save_progress(rot, prog)
+        prog = load_progress(rot)
+        career["stamps"] = [s for s in career["stamps"] if s != rot["key"]]
+        if set(letters(game)) <= set(prog["variants_passed"]):
+            career["stamps"].append(rot["key"])
+        save_career(career)
+        print(f"{rot['name']} is back as it was before the reset. (Changed your mind? undo again swaps them back.)")
+    else:
+        print(f"Nothing to undo in {rot['name']}: undo takes back the last redo or reset.")
+        return
+    show_next(rot, game, prog, career)
+    draw(rot, game, prog, career)
+
+
+def calls_made(game, prog):
+    """[(problem, card title, option chosen)] for every cleared boss that had a decision card."""
+    out = []
+    for prob in game["problems"]:
+        st, card = prog["problems"].get(prob["id"], {}), boss_of(prob).get("card")
+        if card and st.get("boss_passed") and st.get("card") is not None:
+            out.append((prob, card["title"], card["options"][st["card"]]["label"]))
+    return out
+
+
+def cmd_calls(rot, game, prog, career):
+    print(f" YOUR CALLS in {rot['name']}: the judgements you made and can defend")
+    print(LINE)
+    rows = calls_made(game, prog)
+    for prob, title, label in rows:
+        print(f"   {prob['id']}  {title}\n       You said: {label}")
+    if not rows:
+        print("   None yet. Each boss with a decision card adds one.")
+    else:
+        print(LINE)
+        print(" Practise saying each one aloud in two sentences: what you chose, and what would change your mind.")
 
 
 def draw(rot, game, prog, career):
@@ -1096,6 +1325,10 @@ def main(argv):
         cmd_hint(rot, game, prog, career)
     elif cmd == "card":
         cmd_card(rot, game, prog, career, args)
+    elif cmd == "mission":
+        cmd_mission(rot, game, prog, career)
+    elif cmd == "words":
+        cmd_words(rot, game, prog, career, args)
     elif cmd == "open":
         cmd_open(rot, game, prog, career)
     elif cmd == "office":
@@ -1108,6 +1341,10 @@ def main(argv):
         cmd_rate(rot, game, prog, career, args)
     elif cmd == "redo":
         cmd_redo(rot, game, prog, career, args)
+    elif cmd == "undo":
+        cmd_undo(rot, game, prog, career)
+    elif cmd == "calls":
+        cmd_calls(rot, game, prog, career)
     elif cmd == "switch":
         cmd_switch(career, args)
     elif cmd == "reset":
