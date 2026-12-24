@@ -25,9 +25,9 @@ for v in letters_:
             for i in range(1, len(card["options"]) + 1):
                 play("card", str(i))
                 out = play()
-                if "agree" not in out:
+                if "your call agree" not in out:
                     break
-        promo = [l.strip() for l in out.splitlines() if "BOSS" in l and "[x]" in l or "PROMOTED" in l or "ON HOLD" in l or "Boss:" in l]
+        promo = [l.strip() for l in out.splitlines() if "[x] BOSS" in l or "PROMOTED" in l or "ON HOLD" in l or "Boss:" in l]
         print(f"{prob['id']}: " + " | ".join(promo) if promo else f"{prob['id']}: ???\n{out}")
     rv = play("review"); print(rv)
     import os, shutil

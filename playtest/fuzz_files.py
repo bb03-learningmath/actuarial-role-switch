@@ -79,7 +79,10 @@ for prob in P.load_game(rot)["problems"]:
     if keep_py and x.exists():
         py.write_text("")  # keep the workbook cases fast
     if x.exists() and sol:
+        big = sol.stat().st_size > 400_000  # slow to rewrite: structural damage only
         for name, f in XLSX.items():
+            if big and name not in ("blank answers", "sheets deleted", "not a workbook", "empty file", "missing"):
+                continue
             shutil.copyfile(sol, x)
             try:
                 f(x)

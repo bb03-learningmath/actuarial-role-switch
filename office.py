@@ -331,11 +331,12 @@ def stickers(earned, pool):
         else:
             out.append(f'<g><title>{E(name)}: not yet – {E(why)}</title><circle cx="{x}" cy="{y}" r="22" fill="none" stroke="#6c7a8a" '
                        f'stroke-dasharray="4 4" stroke-width="2"/><text x="{x}" y="{y + 4}" text-anchor="middle" class="sticker off">?</text></g>')
-    out.append("</svg></div><ul class=\"badges\">")
+    n = sum(b[0] in earned for b in badges)
+    out.append(f'</svg><details class="words"><summary>{n} of {len(badges)} stickers</summary><ul class="badges">')
     for name, code, why in badges:
         got = name in earned
         out.append(f'<li class="{"got" if got else "off"}">{"✓" if got else "○"} {E(name)} <span class="muted">– {E(why)}</span></li>')
-    out.append("</ul>")
+    out.append("</ul></details></div>")
     return "".join(out)
 
 
@@ -387,9 +388,8 @@ def kpi_card(k, passed, signed=""):
               f"✓ On track, {left} to go" if left else "✓ Ready for review") if k["n_done"] else "No bosses cleared yet"
     cls = "good" if (passed or on_track) and k["n_done"] else "warn"
     return (f'<section class="card"><div class="risk-head"><h2>KPI scorecard</h2><b class="{cls}">{status}</b></div>{signed}'
-            f'<p class="muted small">To pass this course: {E(gate["min_rating"])} or better, and habits at '
-            f'{gate["min_habits"]:.0%}+. Based on {k["n_done"]} of {k["n_all"]} bosses so far.</p>'
-            f'<div class="kpi-row"><span>Score · {E(k["rating"])}</span><div class="gauge"><i class="{cls}" style="width:{bar_s:.0f}%"></i>'
+            f'<p class="muted small">Pass mark: {E(gate["min_rating"])} or better, habits {gate["min_habits"]:.0%}+.</p>'
+            f'<div class="kpi-row"><span>Score{" · " + E(k["rating"]) if k["n_done"] else ""}</span><div class="gauge"><i class="{cls}" style="width:{bar_s:.0f}%"></i>'
             f'<b style="left:{need}%"></b></div><span>{k["frac"]:.0%}</span></div>'
             f'<div class="kpi-row"><span>Habits</span><div class="gauge"><i class="{cls}" style="width:{bar_h:.0f}%"></i>'
             f'<b style="left:{gate["min_habits"] * 100:.0f}%"></b></div><span>{k["habit_share"]:.0%}</span></div>'
@@ -425,7 +425,7 @@ ol{margin:0 0 8px;padding-left:20px}ol li{margin:2px 0}.path{font-family:var(--m
 .gauge-scale span{position:absolute;transform:translateX(-50%)}.gauge-scale span:first-child{transform:none}
 .risk-head{display:flex;justify-content:space-between;align-items:baseline}.risk-head b.good{color:var(--good)}.risk-head b.warn{color:var(--warn)}
 .risk-head b.bad{color:var(--bad)}.notes{margin:6px 0 0;padding-left:18px;font-size:13px}
-.idrow{display:grid;grid-template-columns:180px 210px 1fr 340px;gap:20px;align-items:start}.idcard{width:100%;height:auto}
+.idrow{display:grid;grid-template-columns:190px minmax(220px,300px) minmax(0,420px);gap:28px;justify-content:space-between;align-items:start}.idcard{width:100%;height:auto}
 .id-co{font:700 11px var(--font);fill:#fff;letter-spacing:1px}.id-small{font:12px var(--font);fill:#5d6877}
 .id-title{font:700 15px var(--font);fill:#1c2430}.id-xp{font:700 13px var(--font);fill:#1f4e79}
 .laptop svg{width:100%;height:auto}.sticker{font:800 12px var(--font);fill:#fff}.sticker.off{fill:#8d99a6}
@@ -440,14 +440,14 @@ font-size:12px;font-weight:700;color:#8d99a6;background:#fff}.cell.boss{width:32
 border-radius:8px;padding:8px 12px;display:flex;flex-direction:column}.tl span{font-size:12px;color:var(--muted)}
 .tl.passed{border-left:4px solid var(--good)}.tl.here{border-left:4px solid var(--info);background:#e5f0fa}.tl.locked{opacity:.75}
 .tl.skipped{border-left:4px dashed #9aa4af}.tl.xp{flex:0 0 140px;background:var(--brand-ink);color:#fff}.tl.xp span{color:#b9c7d6}
-.small{font-size:12px}.kpi-row{display:grid;grid-template-columns:190px 1fr 44px;gap:10px;align-items:center;margin:8px 0}
+.small{font-size:12px}.kpi-row{display:grid;grid-template-columns:130px 1fr 44px;gap:10px;align-items:center;margin:8px 0}
 .kpi-row .gauge{margin:0}.strip{margin:0}.strip figcaption{font-weight:600;margin-bottom:6px}
 .panels{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.panel{width:100%;height:auto;display:block;background:#fff}
 .say{font:600 14px "Comic Sans MS","Comic Neue","Segoe Print","Chalkboard SE",var(--font);fill:#1c2430}
 .cap{font:700 12px var(--font);fill:#1c2430}.stamp-s{font:800 18px var(--font);fill:#b3261e;letter-spacing:2px}
 .chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:#fff3dc;color:#8f5600;margin-left:6px}
 .gallery-link{font-size:12px}
-@media (max-width:1180px){.idrow{grid-template-columns:200px 1fr}}
+@media (max-width:1180px){.idrow{grid-template-columns:200px 1fr}.idrow>div:last-child{grid-column:1/-1;max-width:420px}}
 @media (max-width:1000px){main{grid-template-columns:1fr}.top{flex-wrap:wrap}}
 """
 
@@ -605,7 +605,7 @@ EXTRA_CSS = """
 .signed{margin:2px 0;color:var(--good);font-weight:600}main .banner{margin:0}
 .words summary{cursor:pointer;font-weight:600;color:var(--info);padding:6px 0}.words dl{margin:4px 0;font-size:13px}.words dt{font-weight:600}.words dd{margin:0 0 6px}
 @media (max-width:700px){.plan,main .building{display:none}.rows{display:block}.top{gap:8px 18px;padding:10px 14px}.top .kp:nth-of-type(n+4){display:none}
-main{padding:12px}.donext{padding:10px 14px}.donext p{font-size:15px;flex-basis:100%}.idrow{grid-template-columns:1fr!important}.idcard,.laptop svg{max-width:240px}}
+main{padding:12px}.donext{padding:10px 14px}.donext p{font-size:15px;flex-basis:100%}.idrow{grid-template-columns:1fr 1fr!important;gap:12px}.auditdesk{display:none}}
 .building{width:100%;height:auto;display:block}.sign{font:800 14px var(--font);fill:#fff;letter-spacing:3px}
 .floor-name{font:700 15px var(--font)}.room-name{font:700 13px var(--font)}
 .passport{width:100%;height:auto}.pp-title{font:700 12px var(--font);fill:#8a6d4a;letter-spacing:2px}
@@ -711,9 +711,11 @@ def render_page(rotations, career, games, here):
     notes = "".join(f"<li>{E(x)}</li>" for x in s["notes"]) or "<li>Nothing to flag. Keep it that way.</li>"
     step = next_step(rot, g, p, career)
     back = last_time(p)
-    calls = "".join(f'<li><b>{E(q["id"])} {E(t)}</b><span>You said: {E(o)}</span></li>' for q, t, o in calls_made(g, p))
-    calls = (f'<section class="card"><h2>Your calls</h2><p class="muted small">The judgements you made on this floor. '
-             f'Could you defend each one in two sentences?</p><ul class="calls">{calls}</ul></section>') if calls else ""
+    calls = [f'<li><b>{E(q["id"])} {E(t)}</b><span>You said: {E(o)}</span></li>' for q, t, o in calls_made(g, p)]
+    older = (f'<details class="words"><summary>{len(calls) - 1} earlier</summary><ul class="calls">{"".join(calls[-2::-1])}</ul></details>'
+             if len(calls) > 1 else "")
+    calls = (f'<section class="card"><h2>Your last call: could you defend it?</h2><ul class="calls">{calls[-1]}</ul>{older}</section>'
+             if calls else "")
     signed = "".join(f'<p class="small signed">✓ {E(g["variants"][k]["level"])} ({E(k)}) signed off: {x["score"]:.0%}, {E(x["rating"])}</p>'
                      for k, x in (p.get("results") or {}).items() if k in p["variants_passed"])
     client = g.get("variants", {}).get(s["v"], {}).get("client", g.get("client", ""))
@@ -734,23 +736,20 @@ def render_page(rotations, career, games, here):
 <main>{f'<p class="banner">{E(back)}</p>' if back else ""}
 <div class="col"><section class="card"><h2>Inbox</h2>{inbox}</section>
 <section class="card"><h2>{E(rot["name"])} floor · <span class="variant">{E(s["variant"])}</span></h2>
-<p class="muted" style="margin:0 0 6px">One desk per problem. Clear a boss with the habits and you move one desk closer to {E(boss_room)}.</p>
 {desk_list(s["probs"], states)}{floor_plan(s["probs"], states, finished, "Signed off!" if s["passed"] else "Ready for review", boss_room)}</section>
 <section class="card"><h2>Missions</h2>{track(s["probs"], p["done"], m["id"] if m else None)}
-<p class="muted small key">✓ done · ▶ now · empty: to do · ★ boss</p></section>
-{kpi_card(s["kpi"], s["passed"], signed)}</div>
-<div class="col">{comic}{calls}
+<p class="muted small key">✓ done · ▶ now · empty: to do · ★ boss</p></section></div>
+<div class="col">{comic}{calls}{kpi_card(s["kpi"], s["passed"], signed)}
 <section class="card"><div class="risk-head"><h2>Your desk</h2><b class="{level[1]}">{s["risk"]} / 100 · {E(level[0])}</b></div>
-<p class="muted small">Audit risk, lower is better. Typed numbers, checker flags and unwritten judgement calls raise it.</p>
+<p class="muted small">Audit risk: lower is better.</p>
 {desk_svg}{gauge}<ul class="notes">{notes}</ul></section></div>
 <section class="card wide"><h2>The building</h2>
-<p class="muted" style="margin:0 0 6px">One floor per department, from the ground up. Sign off Core (A) to open Advanced (B) and the next floor. Both together earn the passport stamp.</p>
+<p class="muted" style="margin:0 0 6px">Core (A) signed off opens Advanced (B) and the next floor. Both earn the stamp.</p>
 {floor_list(rotations, career, games, here)}{building(rotations, career, games, here)}</section>
 <section class="card wide"><h2>Staff ID, stickers and passport</h2><div class="idrow">{id_card(g["ranks"], p["rank"], career_xp(), rot["name"], rot["name"].upper())}
 {stickers(s["badges"], [b[0] for b in ALL_BADGES])}
 <div>{passport(rotations, career)}</div></div></section>
-<p class="foot">Updated {datetime.now():%d %b %Y, %H:%M}. This page redraws every time you run python play.py: refresh the tab to see it.
-Larkspur, Corvane and everyone in them are fictional.</p>
+<p class="foot">Updated {datetime.now():%d %b %Y, %H:%M}. Refresh this tab after each python play.py. All companies and people are fictional.</p>
 </main><script>
 document.getElementById("copy").onclick = async (e) => {{
   const t = document.getElementById("cmd").textContent

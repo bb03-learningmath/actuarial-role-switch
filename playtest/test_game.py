@@ -235,7 +235,7 @@ class Game(unittest.TestCase):
     def test_calls_are_kept(self):
         self.clear_a1()
         self.assertIn("You said: Written", self.do("calls"))
-        self.assertIn("Your calls", self.page())
+        self.assertIn("Your last call", self.page())
 
     def test_glossary_is_sound(self):
         words = json.loads((REPO / "glossary.json").read_text(encoding="utf-8"))
