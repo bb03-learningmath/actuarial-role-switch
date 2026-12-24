@@ -39,7 +39,7 @@ def run(pdir, solutions=False):
     rep = Report(f"claims B 5 - Recommendation memo   [{'SOLUTIONS' if solutions else 'your work'}]")
     if not rep.check(memo.exists(), "memo.md exists", "Write memo.md in the p5 folder (start from the template)."):
         return rep.summary()
-    raw = memo.read_text(encoding="utf-8")
+    raw = memo.read_text(encoding="utf-8", errors="replace")
     text = re.sub(r"<!--.*?-->", "", raw, flags=re.S)
 
     rep.section("Shape")

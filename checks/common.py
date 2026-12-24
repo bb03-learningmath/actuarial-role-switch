@@ -18,7 +18,10 @@ class Report:
     play.py builds one with quiet=True and reads `results` to decide which missions are done.
     """
 
+    last: "Report | None" = None  # the newest report: play.py keeps its rows if a check crashes half-way
+
     def __init__(self, title: str, review_cmd: str = "", quiet: bool = False):
+        Report.last = self
         self.title = title
         self.review_cmd = review_cmd
         self.quiet = quiet
@@ -128,6 +131,8 @@ class Book:
         if dn is None:
             return None
         for sheet, ref in dn.destinations:
+            if sheet not in self.v.sheetnames:  # the sheet was deleted: report the name as missing
+                return None
             return sheet, ref.replace("$", "").split(":")[0]
         return None
 
@@ -230,6 +235,24 @@ def sentences(s: str) -> list[str]:
     return parts
 
 
+def forgiving(mod, filename: str, problem: str = ""):
+    """Let a learner's module answer for functions it doesn't have.
+
+    A deleted or renamed function then fails its own check, with a readable reason, and the rest of the checker
+    still runs. `problem` is given when the whole file could not be imported.
+    """
+    def missing(name):
+        if name.startswith("_") or name.isupper():
+            raise AttributeError(name)
+
+        def stub(*_a, **_k):
+            raise LookupError(problem or f"there is no function called {name}() in {filename}")
+        stub.__name__ = name
+        return stub
+    mod.__dict__.setdefault("__getattr__", missing)
+    return mod
+
+
 def import_learner(path: Path, modname: str):
     """Import a learner .py file by path. Returns (module, error_text)."""
     if not path.exists():
@@ -239,7 +262,9 @@ def import_learner(path: Path, modname: str):
         spec = importlib.util.spec_from_file_location(modname, path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        return mod, None
+        return forgiving(mod, path.name), None
+    except SystemExit:
+        return None, "it calls exit() while loading: take that line out, or put it under if __name__ == \"__main__\":"
     except Exception:  # noqa: BLE001
         return None, "importing it raised an error:\n" + traceback.format_exc(limit=3)
     finally:
@@ -252,7 +277,13 @@ def call(rep: Report, label: str, fn, *args, **kwargs):
         return True, fn(*args, **kwargs)
     except NotImplementedError:
         rep.check(False, label, "still a TODO (raises NotImplementedError).")
-    except Exception as e:  # noqa: BLE001
+    except LookupError as e:
+        if type(e) is LookupError:  # from forgiving()
+            rep.check(False, label, str(e))
+        else:
+            tb = traceback.extract_tb(e.__traceback__)
+            rep.check(False, label, f"crashed with {type(e).__name__}: {e} (line {tb[-1].lineno} in {tb[-1].name})")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
         tb = traceback.extract_tb(e.__traceback__)
         where = f" (line {tb[-1].lineno} in {tb[-1].name})" if tb else ""
         rep.check(False, label, f"crashed with {type(e).__name__}: {e}{where}")

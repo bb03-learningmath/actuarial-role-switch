@@ -17,7 +17,7 @@ ALL_BADGES = [("First try", "1ST", "a boss cleared on the first check"),
               ("Stated it", "SAID", "every judgement call written down"),
               ("Linked", "LINK", "no typed numbers in answer cells"),
               ("No flags", "OK", "no judgement warnings from the checker"),
-              ("Flawless", "★", "first try, no hints and all three habits on one boss")]
+              ("Flawless", "★", "first try, no hints, and Stated it + Linked + No flags on one boss")]
 CAST_LOOK = {  # skin, hair, top, hair style, extras – generic drawn figures, not real people
     "you": ("#d9b38c", "#3a2a20", "#5d6877", "crop", []),
 }
@@ -184,7 +184,7 @@ def desk(x, y, state, label, sub, n):
 
 def person_pin(x, y, text="You"):
     skin = CAST_LOOK["you"][0]
-    w = max(38, 8 * len(text) + 12)  # fit the label ("You", "Offer!", "Promoted!")
+    w = max(38, 7 * len(text) + 12)  # fit the label ("You", "Offer!", "Promoted!")
     return (f'<g class="pin"><circle cx="{x}" cy="{y}" r="20" fill="#1f6fb2" opacity=".18"><animate attributeName="r" '
             f'values="16;24;16" dur="2.4s" repeatCount="indefinite"/></circle>'
             f'<path d="M{x - 9} {y + 14} Q{x - 9} {y - 2} {x} {y - 2} Q{x + 9} {y - 2} {x + 9} {y + 14} Z" fill="#1f4e79"/>'
@@ -381,9 +381,11 @@ def kpi_card(k, passed):
     bar_s = min(100, k["frac"] * 100)
     bar_h = min(100, k["habit_share"] * 100)
     need = {"Developing": 0, "Solid": 43, "Strong": 65, "Exceptional": 85}[gate["min_rating"]]
-    status = ("✓ Passed" if passed else "✓ On track to pass" if k["passes"] else "! Below the bar so far") \
-        if k["n_done"] else "No bosses cleared yet"
-    cls = "good" if (passed or k["passes"]) and k["n_done"] else "warn"
+    on_track = bar_s >= need and k["habit_share"] >= gate["min_habits"]  # k["passes"] also wants every boss down
+    left = k["n_all"] - k["n_done"]
+    status = ("✓ Passed" if passed else "! Below the bar so far" if not on_track else
+              f"✓ On track, {left} to go" if left else "✓ Ready for review") if k["n_done"] else "No bosses cleared yet"
+    cls = "good" if (passed or on_track) and k["n_done"] else "warn"
     return (f'<section class="card"><div class="risk-head"><h2>KPI scorecard</h2><b class="{cls}">{status}</b></div>'
             f'<p class="muted small">To pass this course: {E(gate["min_rating"])} or better, and habits at '
             f'{gate["min_habits"]:.0%}+. Based on {k["n_done"]} of {k["n_all"]} bosses so far.</p>'
@@ -391,8 +393,8 @@ def kpi_card(k, passed):
             f'<b style="left:{need}%"></b></div><span>{k["frac"]:.0%}</span></div>'
             f'<div class="kpi-row"><span>Habits</span><div class="gauge"><i class="{cls}" style="width:{bar_h:.0f}%"></i>'
             f'<b style="left:{gate["min_habits"] * 100:.0f}%"></b></div><span>{k["habit_share"]:.0%}</span></div>'
-            f'<p class="muted small">Score = first tries (x2) + no-hint clears + habits (+ reviewer ratings where a course has them). '
-            f'The black mark is the bar.</p></section>')
+            f'<p class="muted small">Score = first tries (x2) + no-hint clears + habits + any manager Status you record. '
+            f'The three habits are Stated it, Linked and No flags. The black mark is the bar.</p></section>')
 
 
 # ------------------------------------------------------------------ page
@@ -415,7 +417,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;padding:16p
 .mood.pleased{background:var(--good-soft);color:var(--good)}.mood.neutral{background:var(--brand-soft);color:var(--brand-ink)}
 .mood.concerned{background:var(--warn-soft);color:var(--warn)}
 .subject{font-weight:600;margin:10px 0 4px}.ask{background:var(--bg);border-left:3px solid var(--info);padding:8px 10px;border-radius:4px;margin:0 0 8px}
-ol{margin:0 0 8px;padding-left:20px}ol li{margin:2px 0}.path{font-family:var(--mono);font-size:12px;color:var(--muted);word-break:break-all}
+ol{margin:0 0 8px;padding-left:20px}ol li{margin:2px 0}.path{font-family:var(--mono);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .auditdesk{width:100%;height:auto}.tiny{font:700 9px var(--font)}.stamp{font:800 24px var(--font);fill:#b3261e;letter-spacing:2px}
 .gauge{position:relative;height:12px;background:#e7ebf0;border-radius:6px;margin-top:6px}.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
 .gauge i.good{background:var(--good)}.gauge i.warn{background:#e39b00}.gauge i.bad{background:var(--bad)}
@@ -478,7 +480,7 @@ def building(rotations, career, games, here):
            f'<rect x="0" y="{H - 30}" width="{W}" height="30" fill="#9cc58b"/>',
            f'<path d="M30 {top} L{W // 2} 14 L{W - 30} {top} Z" fill="#5d6877"/>',
            f'<rect x="{W // 2 - 120}" y="30" width="240" height="26" rx="4" fill="#163a5a"/>',
-           f'<text x="{W // 2}" y="48" text-anchor="middle" class="sign">ACTUARIAL ROLE SWITCH</text>',
+           f'<text x="{W // 2}" y="48" text-anchor="middle" class="sign" textLength="212">ACTUARIAL ROLE SWITCH</text>',
            f'<rect x="40" y="{top}" width="{W - 80}" height="{fh * len(rots)}" fill="#f6f8fa" stroke="#5d6877" stroke-width="4"/>']
     lift_x = W - 120
     out.append(f'<rect x="{lift_x}" y="{top}" width="70" height="{fh * len(rots)}" fill="#e9edf2" stroke="#8d99a6" stroke-width="2"/>'
@@ -530,7 +532,7 @@ def building(rotations, career, games, here):
             out.append(f'<g><title>{E(r["name"])} {E(info.get("level", v))}: {E(st)}</title>'
                        f'<rect x="{x}" y="{y + 8}" width="{room_w}" height="{fh - 16}" rx="6" fill="{fill}" stroke="{edge}" stroke-width="2"{dash}/>'
                        f'<text x="{x + 12}" y="{y + 28}" class="room-name" fill="{edge}">{sym} {E(info.get("level", v))} ({v})</text>'
-                       f'<text x="{x + 12}" y="{y + 45}" class="room">{E(_clip(sub, 36))}</text>'
+                       f'<text x="{x + 12}" y="{y + 45}" class="room">{E(_clip(sub, 42))}</text>'
                        f'<rect x="{x + 12}" y="{y + 52}" width="{room_w - 24}" height="7" rx="3.5" fill="#e1e6ec"/>'
                        f'<rect x="{x + 12}" y="{y + 52}" width="{(room_w - 24) * n_d / max(1, n_all):.0f}" height="7" rx="3.5" fill="{edge}"/>'
                        f'<text x="{x + room_w - 12}" y="{y + 28}" text-anchor="end" class="room">{n_d}/{n_all}</text></g>')
@@ -585,7 +587,9 @@ def _state(rot, g, p, career):
     last = p.get("last") or {}
     h = last.get("habits") or {}
     typed, flags = last.get("typed") or [], last.get("flags") or []
-    risk = min(45, 15 * len(typed)) + min(40, 20 * len(flags)) + (15 if h and not h.get("stated") else 0)
+    boss_time = bool(m and m.get("boss")) or (prob is not None and pstate(p, prob["id"])["boss_passed"])
+    unstated = boss_time and bool(h) and not h.get("stated")  # nobody has asked for the assumption before the boss
+    risk = min(45, 15 * len(typed)) + min(40, 20 * len(flags)) + (15 if unstated else 0)
     sts = [pstate(p, pp["id"]) for pp in g["problems"]]
     done = [s for s in sts if s["boss_passed"]]
     earned = set()
@@ -610,7 +614,7 @@ def _state(rot, g, p, career):
     if typed:
         notes.append("Typed or hard-coded: " + "; ".join(typed[:3]))
     notes += ["Flag: " + f for f in flags[:3]]
-    if h and not h.get("stated"):
+    if unstated:
         notes.append("A judgement call isn't written down yet.")
     return {"v": v, "variant": variant_label(g, v), "probs": probs, "prob": prob, "m": m, "risk": risk, "typed": typed,
             "notes": notes, "badges": earned, "kpi": k, "passed": v in p["variants_passed"], "rank": rank_name(g, p),
@@ -656,7 +660,7 @@ def render_page(rotations, career, games, here):
                  f'<span class="mood {mood}">{ {"pleased": "☺ pleased", "neutral": "– neutral", "concerned": "! concerned"}[mood]}</span></div></div>'
                  f'<div class="subject">{E(m["id"])} · {E(m["title"])}{chips}</div><p class="ask">{E(m["ask"])}</p><ol>{steps}</ol>{card}'
                  + ('<p><b>Stuck?</b> Run <code>python play.py hint</code>.</p>' if s["stuck"] >= 3 else "")
-                 + f'<div class="path">{E(rel(s["folder"]))}/</div>')
+                 + f'<div class="path">{E(rel(s["folder"])).replace("/", "/<wbr>")}/</div>')
     else:
         msg = g["signed_off"][s["v"]] if s["passed"] else "Every mission is done. Run python play.py review."
         inbox = (f'<div class="mail">{portrait(reviewer, "pleased")}<div class="who"><b>{E(who(g, reviewer))}</b>'
@@ -682,13 +686,14 @@ def render_page(rotations, career, games, here):
 {building(rotations, career, games, here)}</section>
 <div class="col"><section class="card"><h2>{E(rot["name"])} floor · <span class="variant">{E(s["variant"])}</span></h2>
 <p class="muted" style="margin:0 0 6px">One desk per problem. Clear a boss with the habits and you move one desk closer to {E(boss_room)}.</p>
-{floor_plan(s["probs"], states, finished, "Signed off!", boss_room)}</section>
+{floor_plan(s["probs"], states, finished, "Signed off!" if s["passed"] else "Ready for review", boss_room)}</section>
 <section class="card"><h2>Missions</h2>{track(s["probs"], p["done"], m["id"] if m else None)}</section>
 {kpi_card(s["kpi"], s["passed"])}
 <section class="card"><h2>Staff ID, stickers and passport</h2><div class="idrow">{id_card(g["ranks"], p["rank"], career_xp(), rot["name"], rot["name"].upper())}
 {stickers(s["badges"], [b[0] for b in ALL_BADGES])}</div>{passport(rotations, career)}</section></div>
 <div class="col"><section class="card"><h2>Inbox</h2>{inbox}</section>{comic}
 <section class="card"><div class="risk-head"><h2>Your desk</h2><b class="{level[1]}">{s["risk"]} / 100 · {E(level[0])}</b></div>
+<p class="muted small">Audit risk, lower is better. Typed numbers, checker flags and unwritten judgement calls raise it.</p>
 {desk_svg}{gauge}<ul class="notes">{notes}</ul></section></div>
 <p class="foot">Updated {datetime.now():%d %b %Y, %H:%M}. This page redraws every time you run python play.py: refresh the tab to see it.
 Larkspur, Corvane and everyone in them are fictional.</p>
@@ -712,7 +717,8 @@ def render_gallery(rotations, games):
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Comic gallery</title><style>{CSS}
 .gal{{max-width:1100px;margin:0 auto;padding:16px 20px;display:flex;flex-direction:column;gap:16px}}
-.gal .panels{{grid-template-columns:repeat(3,1fr)}}</style></head><body>
+.gal .panels{{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:700px){{.gal .panels{{grid-template-columns:1fr}}}}</style></head><body>
 <header class="top"><div class="brand">{HEADER_LOGO}<div><b>Actuarial Role Switch</b><span class="muted">Comic gallery</span></div></div>
 <div class="kp"><span class="muted">Strips unlocked</span><b>{len(strips)}</b></div>
 <a class="next" href="office.html" style="color:#fff;text-decoration:none">← back to the office</a></header>

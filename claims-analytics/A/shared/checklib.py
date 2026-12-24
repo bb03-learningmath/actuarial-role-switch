@@ -49,15 +49,28 @@ class Report:
 def load_module(path, name):
     """Import a .py file by path (adds its folder to sys.path for local imports)."""
     path = Path(path)
-    if not path.exists():
+    learner = name.endswith("_student")
+    if not path.exists() and not learner:
         raise FileNotFoundError(path)
+    problem = ""
     sys.path.insert(0, str(path.parent))
     try:
         spec = importlib.util.spec_from_file_location(name, path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        if not learner:
+            raise
+        line = getattr(e, "lineno", None) or next((t.lineno for t in reversed(traceback.extract_tb(e.__traceback__))
+                                                   if t.filename == str(path)), None)
+        problem = f"{path.name} was not found" if isinstance(e, FileNotFoundError) and not path.exists() else \
+            f"{path.name} doesn't run: {type(e).__name__}: {e}" + (f" (line {line})" if line else "")
+        mod = type(sys)(name)
     finally:
         sys.path.pop(0)
+    if learner:  # a missing function fails its own check; the workbook checks still run
+        from checks.common import forgiving
+        forgiving(mod, path.name, problem)
     return mod
 
 
@@ -67,7 +80,9 @@ def call(report, label, fn, *args, **kwargs):
         return True, fn(*args, **kwargs)
     except NotImplementedError:
         report.check(False, label, f"{fn.__name__}() still raises NotImplementedError - it's a TODO.")
-    except Exception as e:  # noqa: BLE001
+    except LookupError as e:
+        report.check(False, label, str(e) if type(e) is LookupError else f"{fn.__name__}() crashed: {type(e).__name__}: {e}")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
         tb = traceback.format_exc(limit=2).strip().splitlines()[-1]
         report.check(False, label, f"{fn.__name__}() crashed: {type(e).__name__}: {e}\n{tb}")
     return False, None

@@ -555,7 +555,7 @@ def check_p5(rep: Report, note: Path):
     rep.section(f"Board note: {note.name}")
     if not rep.check(note.exists(), f"{note.name} exists", "write the note in board_note.md in this folder."):
         return
-    raw = note.read_text(encoding="utf-8")
+    raw = note.read_text(encoding="utf-8", errors="replace")
     body = re.sub(r"<!--.*?-->", "", raw, flags=re.S)
     text = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("#"))
     wc = word_count(text)

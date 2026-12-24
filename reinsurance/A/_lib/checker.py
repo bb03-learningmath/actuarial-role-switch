@@ -142,8 +142,9 @@ def load_module(rep: Report, path: pathlib.Path):
         spec = importlib.util.spec_from_file_location(f"student_{path.parent.name}_{path.stem}", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        return mod
-    except Exception as e:  # noqa: BLE001
+        from checks.common import forgiving
+        return forgiving(mod, path.name)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
         rep.fail(f"{path.name} does not import: {type(e).__name__}: {e}",
                  "Run it directly (python " + path.name + ") and fix the first error.")
         return None
@@ -154,7 +155,7 @@ def call(rep: Report, label, fn, *args, **kwargs):
         return fn(*args, **kwargs), True
     except NotImplementedError:
         rep.fail(f"{label}: not implemented yet", "Replace the `raise NotImplementedError` with your code.")
-    except Exception as e:  # noqa: BLE001
+    except (Exception, SystemExit) as e:  # noqa: BLE001
         tb = traceback.extract_tb(e.__traceback__)[-1]
         rep.fail(f"{label} raised {type(e).__name__}: {e}", f"line {tb.lineno}: {tb.line}")
     return None, False
@@ -635,7 +636,7 @@ def check_5(solution=False):
     if not md.exists():
         rep.fail("cfo_summary.md not found", "Write the one-page note in the problem folder.")
     else:
-        text = md.read_text(encoding="utf-8")
+        text = md.read_text(encoding="utf-8", errors="replace")
         words = len(re.findall(r"\b\w+\b", text))
         rep.check("TODO" not in text, "no TODO placeholders left", "Replace every TODO in the template.")
         rep.check(150 <= words <= 550, f"length {words} words (one page = 150-550)",

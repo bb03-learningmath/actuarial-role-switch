@@ -12,7 +12,7 @@ and exposure works the same way. "Days inside year *y*" is the overlap of two in
 
 The overlap of `[a, b)` and `[c, d)` is `max(0, min(b, d) − max(a, c))`.
 
-Because `end_date` is exclusive, there's no +1 anywhere. A policy from 15-Mar-2023 to 15-Mar-2024 has 365 days.
+Because `end_date` is exclusive, there's no +1 anywhere. A policy from 15-Mar-2023 to 15-Mar-2024 has 366 days (29 February 2024 falls inside it).
 
 On the CFO question: in insurance accounts, "premium" with no qualifier almost always means written premium (GWP). An actuary would usually reach for earned. Pick one, and say which in the assumption cell.
 </details>

@@ -600,7 +600,6 @@
      "from": "tom",
      "xp": 20,
      "checks": [
-      "Python",
       "Model data"
      ],
      "ask": "Build the frequency and severity datasets. Check the counts against last year's extract before you fit anything.",

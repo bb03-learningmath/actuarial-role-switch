@@ -1,6 +1,6 @@
 **From:** Priya Raman (Engagement Manager)
 **To:** You
-**Cc:** Tom Achterberg (Senior Consultant)
+**Cc:** Tom Achebe (Senior Consultant)
 **Subject:** Harbourline – claims extract audit before we build anything (needed Thu 12:00)
 
 Hi,

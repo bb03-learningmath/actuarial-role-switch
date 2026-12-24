@@ -452,7 +452,7 @@ def check_p4(rep: Report, x: Path, memo: Path):
     rep.section(f"Memo: {memo.name}")
     if not rep.check(memo.exists(), "memo.md exists", "write the client email in memo.md in this folder."):
         return
-    t = memo.read_text(encoding="utf-8")
+    t = memo.read_text(encoding="utf-8", errors="replace")
     body = re.sub(r"^#.*$", "", t, flags=re.M)
     rep.check("<<" not in t and "TODO" not in t, "template placeholders removed", "replace every <<...>> / TODO.")
     wc = word_count(body)

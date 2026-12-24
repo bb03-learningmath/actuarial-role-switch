@@ -91,7 +91,7 @@ def run(pdir, solutions=False):
     if not rep.check(brief.exists(), "director_brief.md exists",
                      "Write director_brief.md in the p5 folder (see rubric.md)."):
         return rep.summary()
-    text = brief.read_text(encoding="utf-8")
+    text = brief.read_text(encoding="utf-8", errors="replace")
     words = len(re.findall(r"\b\w[\w'’£%.,-]*\b", text))
     rep.check(words <= 450, f"length: {words} words (limit 450)", "Daniel reads this on his phone - cut it.")
     actions = re.findall(r"^\s*(?:#+\s*)?(?:\*\*)?(?:1|2|3)[.)]", text, flags=re.M)

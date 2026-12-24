@@ -21,6 +21,7 @@ progress.json (one per rotation).
 from __future__ import annotations
 
 import contextlib
+import difflib
 import importlib
 import importlib.util
 import io
@@ -60,6 +61,7 @@ ROTATIONS = [
 ]
 CAREER_TITLES = ["New joiner", "Specialist", "Two-role analyst", "Three-role analyst", "Generalist actuary"]
 RATINGS = ["Developing", "Solid", "Strong", "Exceptional"]
+COMMANDS = ("play", "status", "hint", "card", "open", "office", "review", "rate", "redo", "switch", "reset", "help")
 STATUS_POINTS = {"ready": 2, "edits": 1, "notyet": 0}
 STATUS_TEXT = {"ready": "Ready to send", "edits": "Ready after small edits", "notyet": "Not yet"}
 WORK_FILES = ("starter.xlsx", "starter.py", "memo.md", "reply.md", "cfo_summary.md",
@@ -213,10 +215,14 @@ def current(game, prog):
     return None, None
 
 
+def whole(text):
+    return text.isascii() and text.isdigit()
+
+
 def find_problem(game, prog, arg):
     a = str(arg).upper()
     v = active_variant(game, prog)
-    return next((p for p in game["problems"] if p["id"] == a or (a.isdigit() and p["letter"] == v and p["n"] == int(a))), None)
+    return next((p for p in game["problems"] if p["id"] == a or (whole(a) and p["letter"] == v and p["n"] == int(a))), None)
 
 
 def problem_folder(rot, prob):
@@ -263,8 +269,11 @@ def _lib_checker(rot, letter):
         base = ck.Report
 
         class Recorder(base):  # same interface, but records instead of printing
+            made = []
+
             def __init__(self, *a, **k):
                 self.results, self._sec = [], ""
+                type(self).made.append(self)
                 super().__init__(*a, **k)
 
             def section(self, name):
@@ -290,14 +299,13 @@ def _lib_checker(rot, letter):
     return _LIBS[key]
 
 
-def _claims_checks(rot, prob, solution):
+def _claims_checks(rot, prob, solution, made):
     """claims-analytics: each problem folder has a checks.py importing Report from <letter>/shared/checklib.py."""
     shared = str(ROOT / rot["folder"] / prob["letter"] / "shared")
     sys.modules.pop("checklib", None)  # A and B each have their own checklib
     sys.path.insert(0, shared)
     try:
         import checklib
-        made = []
 
         class Recorder(checklib.Report):
             def __init__(self, title):
@@ -334,15 +342,49 @@ def _claims_checks(rot, prob, solution):
 def run_checks(rot, prob, solution=False):
     """Run the track's checker quietly. Returns a list of (section, status, label, hint)."""
     _, module = rot["tracks"][prob["letter"]]
-    with contextlib.redirect_stdout(io.StringIO()):
-        if module == "claims":
-            return _claims_checks(rot, prob, solution)
-        if module:
-            return importlib.import_module(module).collect(prob["n"], solution=solution).results
-        ck = _lib_checker(rot, prob["letter"])
-        if hasattr(ck, "R") and hasattr(ck.R, "ensure_data"):
-            ck.R.ensure_data()
-        return ck.CHECKS[prob["n"]](solution).results
+    made = []  # reports started, so that a crash half-way still leaves the rows before it
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            if module == "claims":
+                return _claims_checks(rot, prob, solution, made)
+            if module:
+                from checks.common import Report
+                Report.last = None
+                try:
+                    return importlib.import_module(module).collect(prob["n"], solution=solution).results
+                finally:
+                    made += [Report.last] if Report.last else []
+            ck = _lib_checker(rot, prob["letter"])
+            ck.Report.made = made
+            if hasattr(ck, "R") and hasattr(ck.R, "ensure_data"):
+                ck.R.ensure_data()
+            return ck.CHECKS[prob["n"]](solution).results
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        if solution or not made:
+            raise
+        rows = made[-1].results
+        last = rows[-1][0] if rows else ""  # the section it died in may be half-checked: leave it out
+        return [r for r in rows if r[0] != last] + [(STOPPED, "FAIL", crash_reason(e), CRASH_HINT.format(
+            cmd=f"python check.py {rot['key']} {prob['letter']} {prob['n']}"))]
+
+
+STOPPED = "Checker stopped"
+CRASH_HINT = "the checks after this point didn't run. Details: {cmd}"
+
+
+def crash_reason(e):
+    """One readable line for a checker that tripped over the learner's files."""
+    text = str(e).strip().strip("'\"")
+    sheet = re.search(r"Worksheet (.+?) does not exist", text)
+    if sheet:
+        return f"the sheet '{sheet.group(1)}' is missing from your workbook: put it back under that name"
+    if type(e).__name__ in ("BadZipFile", "InvalidFileException"):
+        return "your workbook can't be read: open it in Excel and save it again as .xlsx"
+    if isinstance(e, PermissionError):
+        return "a file is locked: close it in Excel and run this again"
+    if isinstance(e, SystemExit):
+        return "your Python file calls exit() while it is being checked: take that line out"
+    return f"the checker couldn't read one of your answers ({type(e).__name__}: {text[:90]})"
 
 
 def matching(results, spec):
@@ -428,8 +470,24 @@ def card_mismatch(rot, prob, card, choice, results):
     value = read_named(rot, prob, card["cell"]) if needs_cell and card.get("cell") else None
     if option_ok(opt["match"], value, [r[2] for r in results], others):
         return None
-    where = f"{card['cell']} says {value!r}" if needs_cell else "your files say otherwise"
+    where = f"{card['cell']} {shown(value)}" if needs_cell else "your files say otherwise"
     return f"You chose \"{opt['label']}\" on the card, but {where}."
+
+
+def shown(value):
+    """A cell value the way a person would say it."""
+    if value is None or str(value).strip() == "":
+        return "is still blank"
+    if hasattr(value, "year"):
+        return f"says {value.day} {value:%B %Y}"
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return f"says {value}"
+
+
+def tidy(text):
+    """Checker labels print Python's None for an empty cell: say blank."""
+    return re.sub(r"\bNone\b(?! of)", "blank", text)
 
 
 # ------------------------------------------------------------------ comic strips
@@ -467,8 +525,8 @@ def bar(value, total, width=24):
     return "#" * n + "." * (width - n)
 
 
-def header(rot, game, prog, career):
-    v = active_variant(game, prog)
+def header(rot, game, prog, career, v=None):
+    v = v or active_variant(game, prog)
     probs = problems_of(game, v)
     n_m = sum(len(p["missions"]) for p in probs)
     n_d = sum(m["id"] in prog["done"] for p in probs for m in p["missions"])
@@ -499,7 +557,7 @@ def show_mission(rot, game, prog, prob, m):
     tag = "BOSS" if m.get("boss") else "MISSION"
     print(f" {tag} {m['id']}: {m['title'].replace('BOSS: ', '')}   [{m['xp']} XP]")
     print(f" From {who(game, m['from'])}:")
-    print(f"   \"{m['ask']}\"")
+    print(f"   {m['ask']}" if '"' in m["ask"] else f"   \"{m['ask']}\"")  # some asks quote a letter themselves
     for h in m.get("how", []):
         print(f"   - {h}")
     if m.get("card"):
@@ -538,9 +596,9 @@ def play(rot, game, prog, career):
     intro_strip(game, prog, prob)
     try:
         results = run_checks(rot, prob)
-    except Exception as e:  # noqa: BLE001
+    except (Exception, SystemExit) as e:  # noqa: BLE001
         header(rot, game, prog, career)
-        print(f" The checker stopped on {prob['id']}: {type(e).__name__}: {e}")
+        print(f" The checker stopped on {prob['id']}: {crash_reason(e)}.")
         print(f" Run python check.py {rot['key']} {prob['letter']} {prob['n']} to see the full output.")
         print("=" * 72)
         save_progress(rot, prog)
@@ -549,6 +607,7 @@ def play(rot, game, prog, career):
     lines, todo, earned = [], [], 0
     xp_on = not st["redo"]
     first_open = None
+    waiting = False  # the work is right and only the decision card is open: hints wouldn't help
     pre_done = set(prog["done"])
     for mm in prob["missions"]:
         if mm["id"] in prog["done"]:
@@ -562,11 +621,15 @@ def play(rot, game, prog, career):
                 continue
             if state == "done" and mm.get("card") and st["card"] is None:
                 lines.append(" Every check passes. Make your call on the decision card to clear the boss: python play.py card")
+                waiting = True
                 first_open = first_open or mm
                 continue
             mismatch = card_mismatch(rot, prob, mm["card"], st["card"], results) if mm.get("card") else None
             if state == "done" and mismatch:
                 lines.append(f" {first_name(game, game['reviewer'])}: {mismatch} Make your files and your call agree.")
+                waiting = True
+                if seen_before:  # a check that found something wrong is a try
+                    st["boss_runs"] += 1
                 first_open = first_open or mm
                 continue
             if state != "done":
@@ -574,7 +637,7 @@ def play(rot, game, prog, career):
                     st["boss_runs"] += 1
                 first_open = first_open or mm
                 lines.append(f" Boss: {sum(r[1] != 'FAIL' for r in results)} of {len(results)} checks pass.")
-                lines += [f"  [ ] {r[2]}" + (f"\n      hint: {r[3].splitlines()[0]}" if r[3] else "") for r in fails[:5]]
+                lines += [f"  [ ] {tidy(r[2])}" + (f"\n      hint: {tidy(r[3].splitlines()[0])}" if r[3] else "") for r in fails[:5]]
                 if len(fails) > 5:
                     lines.append(f"  ... and {len(fails) - 5} more (python check.py {rot['key']} {prob['letter']} {prob['n']})")
                 continue
@@ -607,7 +670,8 @@ def play(rot, game, prog, career):
             lines.append(f"  [x] {mm['id']} {mm['title']}  +{gain} XP")
         elif first_open is None:
             first_open = mm
-            todo += [f"  [ ] {r[2]}" + (f"\n      hint: {r[3].splitlines()[0]}" if r[3] else "") for r in fails[:5]]
+            fails += [r for r in results if r[0] == STOPPED and r not in fails]
+            todo += [f"  [ ] {tidy(r[2])}" + (f"\n      hint: {tidy(r[3].splitlines()[0])}" if r[3] else "") for r in fails[:5]]
             if len(fails) > 5:
                 todo.append(f"  ... and {len(fails) - 5} more")
 
@@ -615,6 +679,7 @@ def play(rot, game, prog, career):
     h, typed, flags = habits_of(game, results)
     if st["boss_passed"] and not st["promoted"]:
         st["habits"] = h
+        st["why"] = (["an assumption or rationale is missing or thin"] if not h["stated"] else []) + typed + flags
         if sum(h.values()) >= game["habit_gate"]:
             st["promoted"] = True
             if xp_on:
@@ -628,7 +693,7 @@ def play(rot, game, prog, career):
             lines += habit_lines(h, typed, flags)
             lines.append("  Fix it, save, and run python play.py again.")
 
-    st["stuck"] = 0 if earned or st["promoted"] else st["stuck"] + 1
+    st["stuck"] = 0 if earned or st["boss_passed"] or waiting else st["stuck"] + 1
     prog["xp"] += earned
     if earned:
         prog["log"].append({"at": datetime.now().isoformat(timespec="minutes"), "problem": prob["id"], "xp": earned})
@@ -723,7 +788,10 @@ def cmd_hint(rot, game, prog, career):
     print(LINE)
     print(body.strip())
     print("=" * 72)
-    if st["hints"] < len(blocks):
+    if st["hints"] >= len(blocks):
+        print(f" That was the last hint for {prob['id']}, shown again. Next: python check.py {rot['key']} {prob['letter']} "
+              f"{prob['n']} lists every check, or ask Claude to explain the idea.")
+    else:
         st["hints"] += 1
     if st["hints"] == 1:
         print(" (Hints used on this problem: the boss's 'no hints' bonus is gone, nothing else changes.)")
@@ -757,11 +825,13 @@ def cmd_card(rot, game, prog, career, args=()):
             ans = input(" Your choice (number, Enter to leave it): ").strip()
         except EOFError:
             ans = ""
-    if ans.isdigit() and 1 <= int(ans) <= len(card["options"]):
+    if whole(ans) and 1 <= int(ans) <= len(card["options"]):
         st["card"] = int(ans) - 1
         save_progress(rot, prog)
         print(f" Noted: {card['options'][st['card']]['label']}.")
         print(" Make your files match, write your reason where the brief asks, save, and run python play.py.")
+    elif ans:
+        print(f" '{ans}' isn't an option: pick a number from 1 to {len(card['options'])}. Nothing was changed.")
 
 
 def cmd_open(rot, game, prog, career):
@@ -828,12 +898,12 @@ def cmd_review(rot, game, prog, career):
             save_career(career)
         reviewer = game["reviewer"]
         info = game.get("variants", {}).get(v, {})
-        add_strip(prog, f"signoff-{v}", f"{rot['name']} {info.get('level', v)} signed off",
+        add_strip(prog, f"signoff-{v}", f"{info.get('level', v)} signed off",
                   [{"who": reviewer, "mood": "happy", "with": "you", "with_mood": "happy", "scene": "office",
                     "caption": f"{rot['name']} · {info.get('level', v)} review",
                     "say": f"{rating}. Habits at {habit_share:.0%}. I'm signing it.", "prop": "stamp",
                     "stamp": "STAMPED" if last else "SIGNED"}])
-    header(rot, game, prog, career)
+    header(rot, game, prog, career, v)
     print(f" REVIEW: {variant_label(game, v)}, with {who(game, game['reviewer'])}")
     print(LINE)
     for p in problems_of(game, v):
@@ -847,6 +917,8 @@ def cmd_review(rot, game, prog, career):
                                 ("stated", h.get("stated")), ("linked", h.get("linked")), ("no flags", h.get("clean"))) if ok]
         s = f", {STATUS_TEXT[st['status']]}" if st["status"] else ", not yet rated"
         print(f"  {p['id']}  {p['title']:<26} {a:g}/{b}  ({', '.join(tags) or '-'}{s})")
+        if st.get("why"):
+            print(f"      lost a point: {tidy('; '.join(st['why'][:2]))}")
     print(LINE)
     print(f"  Score {frac:.0%} -> {rating}.  Habits {habit_share:.0%}.")
     unrated = [p["id"] for p in problems_of(game, v) if not pstate(prog, p["id"])["status"]]
@@ -860,8 +932,8 @@ def cmd_review(rot, game, prog, career):
         nxt = next_department(rot)
         if v == letters(game)[0] and nxt and built(nxt):
             print(f"  The {nxt['name']} floor is open: python play.py switch {nxt['key']} (finish Advanced here whenever you like).")
-        if unrated:
-            print(f"  (Problems {', '.join(unrated)} have no manager Status recorded; adding them can lift the rating.)")
+        if unrated and rating != RATINGS[-1]:
+            print(f"  (Optional: a manager Status on {', '.join(unrated)} also counts and can lift the rating.)")
     else:
         probs = problems_of(game, v)
         weakest = sorted(probs, key=lambda p: problem_points(pstate(prog, p["id"]))[0] / problem_points(pstate(prog, p["id"]))[1])[:2]
@@ -876,13 +948,19 @@ def cmd_review(rot, game, prog, career):
     draw(rot, game, prog, career)
 
 
+def ids_help(game, prog):
+    v = active_variant(game, prog)
+    ps = problems_of(game, v)
+    return f"Use {ps[0]['n']} to {ps[-1]['n']} for {variant_label(game, v)}, or a full id such as {problems_of(game, letters(game)[0])[0]['id']}."
+
+
 def cmd_rate(rot, game, prog, career, args):
     if len(args) != 2 or args[1].lower() not in STATUS_POINTS:
         print("Usage: python play.py rate N ready|edits|notyet   (the Status line from your manager's review)")
         return
     prob = find_problem(game, prog, args[0])
     if prob is None:
-        print(f"No problem {args[0]}.")
+        print(f"No problem {args[0]} here. {ids_help(game, prog)}")
         return
     st = pstate(prog, prob["id"])
     if not st["boss_passed"]:
@@ -913,10 +991,13 @@ def cmd_redo(rot, game, prog, career, args):
     target = args[0] if args else (prog.get("redo_plan") or [None])[0]
     prob = find_problem(game, prog, target) if target else None
     if prob is None:
-        print("Usage: python play.py redo N   (e.g. 3 or B3)")
+        print(f"Usage: python play.py redo N. {ids_help(game, prog)}")
         return
     folder = problem_folder(rot, prob)
     st = pstate(prog, prob["id"])
+    if not st["boss_passed"]:  # a first clear must stay a first clear: redo clears pay no XP
+        print(f"{prob['id']} isn't finished yet, so there is nothing to redo. Keep going: python play.py")
+        return
     k = st["attempt"]
     print(f"Redo {prob['id']} {prob['title']}. Close the files in Excel first.")
     for name in WORK_FILES:
@@ -974,13 +1055,18 @@ def cmd_switch(career, args):
 
 
 def cmd_reset(rot, game, prog, career):
-    ans = input(f"Reset the {rot['name']} game (XP, missions, ranks, comics)? Your work files are not touched. Type yes: ")
+    try:
+        ans = input(f"Reset the {rot['name']} game (XP, missions, ranks, comics)? Your work files are not touched. Type yes: ")
+    except EOFError:
+        ans = ""
     if ans.strip().lower() == "yes":
         (ROOT / rot["folder"] / "progress.json").unlink(missing_ok=True)
         if rot["key"] in career["stamps"]:
             career["stamps"].remove(rot["key"])
             save_career(career)
         print("Reset. Run python play.py.")
+    else:
+        print("Nothing was reset.")
 
 
 def draw(rot, game, prog, career):
@@ -1027,7 +1113,10 @@ def main(argv):
     elif cmd == "reset":
         cmd_reset(rot, game, prog, career)
     else:
-        print(__doc__)
+        if cmd not in ("help", "-h", "--help"):
+            near = difflib.get_close_matches(cmd, COMMANDS, 1)
+            print(f"There is no command '{cmd}'." + (f" Did you mean: python play.py {near[0]}" if near else "") + "\n")
+        print(__doc__.strip())
 
 
 if __name__ == "__main__":

@@ -575,7 +575,7 @@ def check_p5(rep: Report, memo: Path):
     rep.section(f"Memo: {memo.name}")
     if not rep.check(memo.exists(), "memo.md exists", f"{memo} not found."):
         return
-    t = memo.read_text(encoding="utf-8")
+    t = memo.read_text(encoding="utf-8", errors="replace")
     body = re.sub(r"<!--.*?-->", "", t, flags=re.S)
     if not rep.check("TODO" not in body, "template placeholders replaced", "remove every TODO line."):
         return
