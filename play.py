@@ -260,7 +260,8 @@ def next_step(rot, game, prog, career):
         nxt = next_department(rot)
         if nxt and built(nxt) and department_open(nxt) and not load_progress(nxt)["variants_passed"]:
             other = f"Or leave Advanced for later and take the lift to {nxt['name']}: python play.py switch {nxt['key']}"
-    return step(f"Do {m['id']}, {m['title'].replace('BOSS: ', '')}. Save and close your file, then check it.", "", other)
+    return step(f"Do {m['id']}, {m['title'].replace('BOSS: ', '')}, in {problem_folder(rot, prob).name}. Save and close your file, then check it.",
+                "", other)
 
 
 def info_level(game, v):
@@ -586,7 +587,8 @@ def lines_to_panels(lines, scene, caption, mood="happy", prop=None, stamp=None):
 def intro_strip(game, prog, prob):
     if prob.get("intro"):
         cap = f"{prob['id']} · {prob['title']}"
-        add_strip(prog, f"intro-{prob['id']}-{pstate(prog, prob['id'])['attempt']}", f"{prob['id']} begins: {prob['title']}",
+        # the key ends in -1 (it used to be the attempt number), so a redo doesn't hang the same strip twice
+        add_strip(prog, f"intro-{prob['id']}-1", f"{prob['id']} begins: {prob['title']}",
                   lines_to_panels(prob["intro"], "desk" if prob["n"] % 2 else "office", cap, mood="neutral", prop=None))
 
 
@@ -748,7 +750,7 @@ def play(rot, game, prog, career):
                 lines.append(f"   {first_name(game, k)}: \"{t}\"")
             if mm.get("story"):
                 caption = f"{prob['id']} · {mm['title'].replace('BOSS: ', '')}"
-                if add_strip(prog, f"boss-{prob['id']}-{st['attempt']}", f"{prob['id']} cleared: {mm['title'].replace('BOSS: ', '')}",
+                if add_strip(prog, f"boss-{prob['id']}-1", f"{prob['id']} cleared: {mm['title'].replace('BOSS: ', '')}",
                              lines_to_panels(mm["story"], mm.get("scene", "office"), caption)):
                     lines.append("  [comic] a new strip is in your office: python play.py office")
         elif state == "done":
@@ -898,7 +900,10 @@ def cmd_hint(rot, game, prog, career):
     if prob is None:
         print("Nothing left to hint at in this variant.")
         return
-    st = pstate(prog, prob["id"])
+    st, last = pstate(prog, prob["id"]), prog.get("last") or {}
+    if last.get("problem") == prob["id"] and (last.get("waiting") == "mismatch" or last.get("waiting") == "card" and st["card"] is None):
+        print(" No hint needed, and none counted: your work passes. Only your call on the decision card is open.")
+        return
     blocks = hint_blocks(problem_folder(rot, prob))
     if not blocks:
         print("No hints file for this problem.")
@@ -1042,8 +1047,10 @@ def cmd_review(rot, game, prog, career):
                                 ("stated", h.get("stated")), ("linked", h.get("linked")), ("no flags", h.get("clean"))) if ok]
         s = f", {STATUS_TEXT[st['status']]}" if st["status"] else ""
         print(f"  {p['id']}  {p['title']:<26} {a:g}/{b}  ({', '.join(tags) or '-'}{s})")
-        if st.get("why"):
-            print(f"      lost a point: {tidy('; '.join(st['why'][:2]))}")
+        lost = [t for t, no in (("not first try", not st["first_try"]), ("used a hint", st["hints"] > 0)) if no]
+        lost += (st.get("why") or [])[:2]
+        if lost:
+            print(f"      lost points: {tidy('; '.join(lost))}")
     print(LINE)
     print(f"  Score {frac:.0%} -> {rating}.  Habits {habit_share:.0%}.")
     unrated = [p["id"] for p in problems_of(game, v) if not pstate(prog, p["id"])["status"]]

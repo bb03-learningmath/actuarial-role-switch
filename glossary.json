@@ -55,5 +55,9 @@
  "MMULT": ["MMULT", "Excel's matrix multiplication"],
  "\\bRAG\\b": ["RAG", "red, amber, green status"],
  "[Rr]eturn period": ["return period", "how often, on average, a loss this large comes along"],
- "\\bPoisson\\b": ["Poisson", "the usual model for counts, such as claims in a year"]
+ "\\bPoisson\\b": ["Poisson", "the usual model for counts, such as claims in a year"],
+ "\\b[Uu]plift": ["uplift", "a percentage added on top, for example to bring an old claim up to today's cost"],
+ "\\b[Tt]rend": ["trend", "how fast claim costs or claim numbers grow each year"],
+ "\\b[Ii]ncurred\\b": ["incurred", "what a claim is expected to cost so far: paid plus the estimate still to pay"],
+ "\\b[Tt]reaty\\b": ["treaty", "a contract under which a reinsurer covers a whole group of an insurer's policies"]
 }

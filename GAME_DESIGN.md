@@ -36,7 +36,7 @@ cleanly. Missions are paid in any order; the one shown is the first not done. WA
   the card (`text:`, `num:lo:hi`, `num:other`, `date:YYYY-MM-DD`, or `label:REGEX`, matched against the
   checker's result labels, which is how the Reinsurance cards read the learner's choice). Cards follow the trio's rule: every option
   is defensible.
-- **First try**: the boss passes on the first check after it was shown. Clearing the last mission and the
+- **First try**: the boss passes on the first check after it was shown. A card that disagrees with the files counts as a failed check. Clearing the last mission and the
   boss in the same run counts.
 - **Habits** (from the checker): *stated* = every check whose label mentions "assumption" or "rationale"
   passes; *linked* = no "typed numbers" WARN; *no flags* = no other WARN. Promotion needs `habit_gate` (2).
@@ -45,6 +45,19 @@ cleanly. Missions are paid in any order; the one shown is the first not done. WA
 
 Missions 10–30, bosses 50–60, +25 first try, +15 no hints, +10 for making the call on the card.
 Redo clears pay nothing but count in the next review.
+
+## One next step, short screens, undo
+
+- `next_step()` in `play.py` decides the single next action. Every terminal screen ends with it (`show_next`) and the
+  office page shows it in the bar at the top. New states belong there, not in extra "run this" lines elsewhere.
+- `show_mission(brief=True)` is used once a mission is in `prog["seen"]`. Up to three new trade words from
+  `glossary.json` are explained per mission (`prog["words"]` remembers which).
+- `redo` and `reset` list what is kept and cleared, then ask. `redo` needs a cleared boss: a problem redone before its
+  first clear would lose its XP for good. `undo` reads `prog["undo"]` (redo) or `progress_before_reset.json` (reset),
+  and keeps the files made since.
+- While only the card is open or disagrees, the player isn't "stuck" and isn't sent to the hints.
+- If a checker crashes on the learner's files, `run_checks` keeps the finished sections and adds a "Checker stopped" row.
+- After changing the game layer: `python -m unittest playtest.test_game`.
 
 ## Review (sign-off)
 

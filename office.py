@@ -302,6 +302,8 @@ def id_card(ranks, rank, xp, course, company="ROLE SWITCH"):
         words = name.split()
         k = max(i for i in range(1, len(words)) if len(" ".join(words[:i])) <= 13) if len(words[0]) <= 13 else 1
         line1, line2 = " ".join(words[:k])[:13], " ".join(words[k:])[:13]
+    def fit(s):  # 86 units of room beside the photo
+        return f' style="font-size:{86 / len(s) / .62:.1f}px"' if len(s) > 9 else ""
     return (f'<svg viewBox="0 0 220 250" class="idcard" role="img" aria-label="Staff ID: {E(title)}">'
             '<path d="M90 0 L100 60 M130 0 L120 60" stroke="#1f4e79" stroke-width="7"/>'
             '<rect x="98" y="52" width="24" height="16" rx="3" fill="#9aa4af"/>'
@@ -310,8 +312,8 @@ def id_card(ranks, rank, xp, course, company="ROLE SWITCH"):
             f'<text x="110" y="89" text-anchor="middle" class="id-co">{E(company)}</text>'
             f'<g transform="translate(36,116) scale(.8)">{portrait("you", "pleased", 80)}</g>'
             '<text x="110" y="132" class="id-small">STAFF ID</text>'
-            f'<text x="110" y="152" class="id-title">{E(line1)}</text>'
-            f'<text x="110" y="168" class="{"id-title" if line2 else "id-small"}">{E(line2 or sub)}</text>'
+            f'<text x="110" y="152" class="id-title"{fit(line1)}>{E(line1)}</text>'
+            f'<text x="110" y="168" class="{"id-title" if line2 else "id-small"}"{fit(line2)}>{E(line2 or sub)}</text>'
             f'<rect x="36" y="196" width="148" height="10" rx="5" fill="#e7eef6"/>'
             f'<rect x="36" y="196" width="{148 * rank / max(1, len(ranks) - 1):.0f}" height="10" rx="5" fill="{col}"/>'
             f'<text x="36" y="226" class="id-small">rank {rank + 1} of {len(ranks)}</text>'
@@ -375,7 +377,7 @@ def timeline(tl, career_xp):
     return "".join(out)
 
 
-def kpi_card(k, passed, signed=""):
+def kpi_card(k, passed, signed="", variant=""):
     if not k:
         return ""
     gate = k["gate"]
@@ -387,7 +389,7 @@ def kpi_card(k, passed, signed=""):
     status = ("✓ Passed" if passed else "! Below the bar so far" if not on_track else
               f"✓ On track, {left} to go" if left else "✓ Ready for review") if k["n_done"] else "No bosses cleared yet"
     cls = "good" if (passed or on_track) and k["n_done"] else "warn"
-    return (f'<section class="card"><div class="risk-head"><h2>KPI scorecard</h2><b class="{cls}">{status}</b></div>{signed}'
+    return (f'<section class="card"><div class="risk-head"><h2>KPI scorecard · {E(variant)}</h2><b class="{cls}">{status}</b></div>{signed}'
             f'<p class="muted small">Pass mark: {E(gate["min_rating"])} or better, habits {gate["min_habits"]:.0%}+.</p>'
             f'<div class="kpi-row"><span>Score{" · " + E(k["rating"]) if k["n_done"] else ""}</span><div class="gauge"><i class="{cls}" style="width:{bar_s:.0f}%"></i>'
             f'<b style="left:{need}%"></b></div><span>{k["frac"]:.0%}</span></div>'
@@ -556,10 +558,10 @@ def passport(rotations, career):
     for (x, y), r, ink in zip(spots, rotations, inks):
         if r["key"] in career["stamps"]:
             out.append(f'<g transform="rotate(-10 {x} {y})"><circle cx="{x}" cy="{y}" r="30" fill="none" stroke="{ink}" stroke-width="3"/>'
-                       f'<circle cx="{x}" cy="{y}" r="24" fill="none" stroke="{ink}" stroke-width="1"/>'
-                       f'<text x="{x}" y="{y - 3}" text-anchor="middle" class="pp-stamp" fill="{ink}" style="font-size:{min(11, 66 / max(1, len(r["name"].split()[0]))):.1f}px">{E(r["name"].split()[0].upper())}</text>'
+                       f'<circle cx="{x}" cy="{y}" r="33.5" fill="none" stroke="{ink}" stroke-width="1"/>'
+                       f'<text x="{x}" y="{y - 3}" text-anchor="middle" class="pp-stamp" fill="{ink}" style="font-size:{min(11, 72 / max(1, len(r["name"].split()[0]))):.1f}px">{E(r["name"].split()[0].upper())}</text>'
                        f'<text x="{x}" y="{y + 12}" text-anchor="middle" class="pp-small" fill="{ink}" style="font-size:9px">SIGNED ✓</text></g>'
-                       f'<text x="{x + 40}" y="{y + 4}" class="pp-small" fill="{ink}">{E(r["name"].split()[0])}</text>')
+                       f'<text x="{x + 44}" y="{y + 4}" class="pp-small" fill="{ink}">{E(r["name"].split()[0])}</text>')
         else:
             out.append(f'<circle cx="{x}" cy="{y}" r="28" fill="none" stroke="#c4b79a" stroke-width="2" stroke-dasharray="4 4"/>'
                        f'<text x="{x}" y="{y + 4}" text-anchor="middle" class="pp-small" fill="#b0a283">?</text>'
@@ -588,7 +590,7 @@ def floor_list(rotations, career, games, here):
             level = g["variants"].get(v, {}).get("level", v)
             rooms.append(f"{level} ✓" if v in p["variants_passed"] else f"{level} {sum(i in p['done'] for i in ids)}/{len(ids)}")
         mark = {"done": "✓ ", "current": "▶ ", "open": "", "locked": "🔒 "}[st]
-        out.append(f'<li class="{st}"><b>{mark}{E(r["name"])}</b><span>{E(" · ".join(rooms))}</span></li>')
+        out.append(f'<li class="{st}"><b>{mark}{E(r["name"])}</b><span>{" ".join(f"<i>{E(x)}</i>" for x in rooms)}</span></li>')
     return '<ul class="rows">' + "".join(out) + "</ul>"
 
 
@@ -600,7 +602,7 @@ EXTRA_CSS = """
 .donext button:focus-visible{outline:3px solid #1c2430;outline-offset:-4px}.donext .alt{flex:1 0 100%;font-size:13px;font-weight:400}
 .wide{grid-column:1/-1}.key{margin:10px 0 0}
 .rows{display:none;list-style:none;margin:0;padding:0}.rows li{display:flex;justify-content:space-between;gap:10px;padding:9px 10px;border-left:4px solid #c4ccd6;margin-bottom:6px;background:var(--bg);border-radius:4px}
-.rows li.done{border-color:var(--good)}.rows li.current{border-color:var(--info);background:#e5f0fa}.rows span{color:var(--muted);text-align:right}
+.rows li.done{border-color:var(--good)}.rows li.current{border-color:var(--info);background:#e5f0fa}.rows span{color:var(--muted);text-align:right}.rows i{font-style:normal;white-space:nowrap;display:inline-block;margin-left:8px}
 .calls{list-style:none;margin:0;padding:0}.calls li{border-left:3px solid #6b4fb3;padding:2px 10px;margin:8px 0}.calls b{display:block}.calls span{font-size:13px}
 .signed{margin:2px 0;color:var(--good);font-weight:600}main .banner{margin:0}
 .words summary{cursor:pointer;font-weight:600;color:var(--info);padding:6px 0}.words dl{margin:4px 0;font-size:13px}.words dt{font-weight:600}.words dd{margin:0 0 6px}
@@ -609,7 +611,7 @@ main{padding:12px}.donext{padding:10px 14px}.donext p{font-size:15px;flex-basis:
 .building{width:100%;height:auto;display:block}.sign{font:800 14px var(--font);fill:#fff;letter-spacing:3px}
 .floor-name{font:700 15px var(--font)}.room-name{font:700 13px var(--font)}
 .passport{width:100%;height:auto}.pp-title{font:700 12px var(--font);fill:#8a6d4a;letter-spacing:2px}
-.pp-stamp{font:800 12px var(--font);letter-spacing:1px}.pp-small{font:700 12px var(--font)}
+.pp-stamp{font:800 12px var(--font)}.pp-small{font:700 12px var(--font)}
 .variant{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:#e5f0fa;color:#1f4e79}
 """
 
@@ -659,7 +661,7 @@ def _state(rot, g, p, career):
 
 
 def render_page(rotations, career, games, here):
-    from play import calls_made, career_title, career_xp, last_time, next_step, pstate, rel, who, words_in
+    from play import calls_made, career_title, career_xp, info_level, last_time, next_step, pstate, rel, who, words_in
     rot = next(r for r in rotations if r["key"] == here)
     g, p = games[here]
     add_looks(g.get("looks"))
@@ -718,6 +720,7 @@ def render_page(rotations, career, games, here):
              if calls else "")
     signed = "".join(f'<p class="small signed">✓ {E(g["variants"][k]["level"])} ({E(k)}) signed off: {x["score"]:.0%}, {E(x["rating"])}</p>'
                      for k, x in (p.get("results") or {}).items() if k in p["variants_passed"])
+    kpi_box = kpi_card(s["kpi"], s["passed"], signed, info_level(g, s["v"]))  # goes under the shorter column
     client = g.get("variants", {}).get(s["v"], {}).get("client", g.get("client", ""))
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{E(rot["name"])}: the office</title>
@@ -738,13 +741,13 @@ def render_page(rotations, career, games, here):
 <section class="card"><h2>{E(rot["name"])} floor · <span class="variant">{E(s["variant"])}</span></h2>
 {desk_list(s["probs"], states)}{floor_plan(s["probs"], states, finished, "Signed off!" if s["passed"] else "Ready for review", boss_room)}</section>
 <section class="card"><h2>Missions</h2>{track(s["probs"], p["done"], m["id"] if m else None)}
-<p class="muted small key">✓ done · ▶ now · empty: to do · ★ boss</p></section></div>
-<div class="col">{comic}{calls}{kpi_card(s["kpi"], s["passed"], signed)}
+<p class="muted small key">✓ done · ▶ now · empty: to do · ★ boss</p></section>{kpi_box if calls else ""}</div>
+<div class="col">{comic}{calls}{"" if calls else kpi_box}
 <section class="card"><div class="risk-head"><h2>Your desk</h2><b class="{level[1]}">{s["risk"]} / 100 · {E(level[0])}</b></div>
 <p class="muted small">Audit risk: lower is better.</p>
 {desk_svg}{gauge}<ul class="notes">{notes}</ul></section></div>
 <section class="card wide"><h2>The building</h2>
-<p class="muted" style="margin:0 0 6px">Core (A) signed off opens Advanced (B) and the next floor. Both earn the stamp.</p>
+<p class="muted" style="margin:0 0 6px">Core (A) signed off opens Advanced (B) and the next floor. Passing both Core and Advanced earns the floor's passport stamp.</p>
 {floor_list(rotations, career, games, here)}{building(rotations, career, games, here)}</section>
 <section class="card wide"><h2>Staff ID, stickers and passport</h2><div class="idrow">{id_card(g["ranks"], p["rank"], career_xp(), rot["name"], rot["name"].upper())}
 {stickers(s["badges"], [b[0] for b in ALL_BADGES])}

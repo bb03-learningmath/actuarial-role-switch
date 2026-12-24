@@ -247,6 +247,44 @@ class Game(unittest.TestCase):
         self.do("play")
         self.assertNotIn("…", office.building(P.ROTATIONS, P.load_career(), {r["key"]: (P.load_game(r), P.load_progress(r)) for r in P.ROTATIONS}, "pricing"))
 
+    # ---- found by the second round of reviewers
+    def test_hint_is_not_spent_while_only_the_card_is_open(self):
+        self.level = 9
+        self.do("play")
+        self.assertIn("none counted", self.do("hint"))
+        self.cell = "Earned"
+        self.do("card", "1")
+        self.do("play")
+        self.assertIn("none counted", self.do("hint"))
+        self.assertEqual(self.prog()["problems"]["A1"]["hints"], 0)
+
+    def test_review_names_every_lost_point(self):
+        f = self.dir / "pricing" / "A_rate_indication" / "01_earned_premium"
+        f.mkdir(parents=True)
+        (f / "hints.md").write_text("## Hint 1: look\nLook again.\n")
+        self.do("play")
+        self.do("hint")
+        self.clear_a1()
+        self.assertIn("lost points: used a hint", self.do("review").replace("not first try; ", ""))
+
+    def test_a_redo_does_not_repeat_the_comics(self):
+        self.clear_a1()
+        n = [s["title"] for s in self.prog()["strips"] if s["title"].startswith("A1")]
+        self.do("redo", "1", say="yes")
+        self.do("play")
+        self.assertEqual(n, [s["title"] for s in self.prog()["strips"] if s["title"].startswith("A1")])
+
+    def test_page_says_which_scorecard_and_how_stamps_are_earned(self):
+        self.do("play")
+        page = self.page()
+        self.assertIn("KPI scorecard · Core (A)", page)
+        self.assertIn("Passing both Core and Advanced earns", page)
+
+    def test_words_reviewers_asked_for(self):
+        for w in ("uplift", "trend", "incurred", "treaty"):
+            self.assertNotIn("isn't in", self.do("words", w))
+            self.assertIn(w, self.do("words", w))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -212,7 +212,7 @@ def check_p1(rep: Report, x: Path, p: Path):
                       "fitted claims = actual claims (balance property)", "is there an intercept?")
             hi = [k for k, v in _pvals(fr).items() if v > 0.3]
             if hi:
-                rep.warn(f"{len(hi)} frequency levels with p > 0.3", "e.g. " + "; ".join(hi[:3]) +
+                rep.warn(f"Frequency levels with p > 0.3 and no reason given: {len(hi)}", "e.g. " + "; ".join(hi[:3]) +
                          "\nGroup them, or keep them and say why in the decision log.")
     sev_ok = True
     try:
