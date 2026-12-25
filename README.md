@@ -50,7 +50,8 @@ python play.py
 - **Reviews still come from Claude.** After a boss, say `review <track> <A|B> <n>` (e.g. `review claims B 3`), then record the reviewer's Status: `python play.py rate <n> ready|edits|notyet`.
 - **Sign-off.** When every boss is down, `python play.py review` scores the rotation. Solid or better with habits at 60%+ stamps your passport; below that you get a development plan and `python play.py redo <n>` restarts the weakest problem (your old files are kept as `*_attempt1.*`). It says what you keep and what you clear, and asks first. `python play.py undo` takes back the last redo or reset.
 - **Your calls.** `python play.py calls` lists every decision card you answered, as practice for defending your judgement.
-- **Office.** `python play.py office` opens `office.html`: the building, your floor plan, missions, inbox, staff ID, stickers, passport and the latest comic strip. `gallery.html` keeps every strip.
+- **Office.** `python play.py office` opens `office.html`: the building, your floor plan, missions, inbox, staff ID, stickers, passport and the latest comic strip. `gallery.html` keeps every strip. Leave the tab open: it updates itself after each command.
+- **Sound.** The ♪ button on the office page turns the music on (it starts off) and the effects on or off, with a volume for each. The music follows the scene: one tune per floor, and others for a boss, a finished level and the comic gallery. The same panel plays every tune and effect. Browsers stay silent until you click the page once. With two office tabs open, only the one you used last makes sound.
 - **Demos** (20 seconds each, one per variant): Pricing: [Core](media/demo_pricing_core.mp4), [Advanced](media/demo_pricing_advanced.mp4) · Claims analytics: [Core](media/demo_claims_core.mp4), [Advanced](media/demo_claims_advanced.mp4) · Reinsurance: [Core](media/demo_reinsurance_core.mp4), [Advanced](media/demo_reinsurance_advanced.mp4) · Capital: [Core](media/demo_capital_core.mp4), [Advanced](media/demo_capital_advanced.mp4).
 
 If `starter.py` has a typo or a missing function, only the checks that need it fail; the workbook checks still run.
@@ -80,7 +81,7 @@ checks/     checker code and reference calculations (reading it = reading the so
 tools/      maintainer scripts: build starters/solutions, inspect a workbook
 playtest/   test rig: scripted players, damaged-file tests and regression tests (see docs/playtest-1.md)
 check.py    checker entry point
-play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py draws office.html
+play.py     the game layer (missions, XP, ranks, cards, sign-off); office.py draws office.html, sound.js is its sound
 */game.json one per department: missions, cast, cards, ranks
 ```
 

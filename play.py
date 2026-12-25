@@ -742,6 +742,7 @@ def play(rot, game, prog, career):
                     lines.append(f"  ... and {len(fails) - 5} more (python check.py {rot['key']} {prob['letter']} {prob['n']})")
                 continue
             st["boss_passed"] = True
+            cue("boss")
             st["first_try"] = st["boss_runs"] == 0
             parts = [(mm["xp"], "boss")]
             if st["first_try"]:
@@ -765,6 +766,7 @@ def play(rot, game, prog, career):
                     lines.append("  [comic] a new strip is in your office: python play.py office")
         elif state == "done":
             prog["done"].append(mm["id"])
+            cue("tick")
             gain = mm["xp"] if xp_on else 0
             earned += gain
             lines.append(f"  [x] {mm['id']} {mm['title']}  +{gain} XP")
@@ -785,9 +787,11 @@ def play(rot, game, prog, career):
             if xp_on:
                 prog["rank"] = min(prog["rank"] + 1, len(game["ranks"]) - 1)
                 lines.append(f"  PROMOTED: you are now {rank_name(game, prog)}.")
+                cue("levelup")
             lines.append(f"  Optional: say 'review {rot['folder']} {prob['letter']} {prob['n']}' to Claude for "
                          f"{first_name(game, game['reviewer'])}'s feedback, then python play.py rate {prob['id']} <ready|edits|notyet>.")
         else:
+            cue("hold")
             lines.append(f"  Boss cleared, but promotion is ON HOLD: {first_name(game, game['reviewer'])} wants "
                          f"{game['habit_gate']} of 3 habits.")
             lines += habit_lines(h, typed, flags)
@@ -799,6 +803,12 @@ def play(rot, game, prog, career):
         prog["log"].append({"at": datetime.now().isoformat(timespec="minutes"), "problem": prob["id"], "xp": earned})
     prog["last"] = {"problem": prob["id"], "habits": h, "typed": typed, "flags": flags, "waiting": waiting}
     nxt_prob, nxt = current(game, prog)
+    if waiting:
+        cue("ask" if waiting == "card" else "lock")
+    elif nxt is not None and nxt.get("boss") and CUES and "hold" not in CUES:
+        cue("enter")
+    elif not CUES and nxt is not None and nxt["id"] in prog.get("seen", []):  # not on the first look at a mission
+        cue("again")
     if nxt_prob is not None and nxt_prob["id"] != prob["id"]:
         intro_strip(game, prog, nxt_prob)
     save_progress(rot, prog)
@@ -936,6 +946,8 @@ def cmd_hint(rot, game, prog, career):
     if st["hints"] == 1:
         print(" (Hints used on this problem: the boss's 'no hints' bonus is gone, nothing else changes.)")
     save_progress(rot, prog)
+    cue("hint")
+    draw(rot, game, prog, career)
 
 
 def cmd_card(rot, game, prog, career, args=()):
@@ -973,6 +985,7 @@ def cmd_card(rot, game, prog, career, args=()):
             ans = ""
     if whole(ans) and 1 <= int(ans) <= len(card["options"]):
         st["card"] = int(ans) - 1
+        cue("card")
         save_progress(rot, prog)
         print(f" Noted: {card['options'][st['card']]['label']}.")
         print(" Make your files match, write your reason where the brief asks, save, and run python play.py.")
@@ -1045,6 +1058,7 @@ def cmd_review(rot, game, prog, career):
         if last and rot["key"] not in career["stamps"]:
             career["stamps"].append(rot["key"])
             save_career(career)
+        cue("passport" if last else "stamp")
         reviewer = game["reviewer"]
         info = game.get("variants", {}).get(v, {})
         add_strip(prog, f"signoff-{v}", f"{info.get('level', v)} signed off",
@@ -1095,6 +1109,7 @@ def cmd_review(rot, game, prog, career):
         print(f"  Not signed off yet: the bar is {bar_['min_rating']} with habits at {bar_['min_habits']:.0%}+.")
         print("  Development plan: " + " and ".join(f"{p['id']} ({p['title']})" for p in weakest) + ".")
         prog["plan_open"] = True
+        cue("plan")
         if unrated:
             print(f"  Getting a manager Status on {', '.join(unrated)} (python play.py rate N S) also counts.")
     show_next(rot, game, prog, career)
@@ -1184,6 +1199,7 @@ def cmd_redo(rot, game, prog, career, args):
                "redo": True, "attempt": k + 1, "status": None, "habits": None, "stuck": 0, "why": []})
     prog["plan_open"] = False
     save_progress(rot, prog)
+    cue("shuffle")
     show_next(rot, game, prog, career)
     draw(rot, game, prog, career)
 
@@ -1219,6 +1235,7 @@ def cmd_switch(career, args):
     else:
         career["current"] = r["key"]
         save_career(career)
+        cue("lift")
         g, p = load_game(r), load_progress(r)
         print(f"You're now in {r['name']}, working on {variant_label(g, active_variant(g, p))}.")
         show_next(r, g, p, career)
@@ -1241,6 +1258,7 @@ def cmd_reset(rot, game, prog, career):
         career["stamps"].remove(rot["key"])
     save_career(career)
     prog = load_progress(rot)
+    cue("shuffle")
     show_next(rot, game, prog, career)
     draw(rot, game, prog, career)
 
@@ -1297,6 +1315,7 @@ def cmd_undo(rot, game, prog, career):
     else:
         print(f"Nothing to undo in {rot['name']}: undo takes back the last redo or reset.")
         return
+    cue("rewind")
     show_next(rot, game, prog, career)
     draw(rot, game, prog, career)
 
@@ -1324,17 +1343,26 @@ def cmd_calls(rot, game, prog, career):
         print(" Practise saying each one aloud in two sentences: what you chose, and what would change your mind.")
 
 
+CUES = []  # sounds for what this command did: names from FX in sound.js, played by the office page
+
+
+def cue(*names):
+    CUES.extend(names)
+
+
 def draw(rot, game, prog, career):
     try:
         import office
         games = {r["key"]: (load_game(r), load_progress(r)) for r in ROTATIONS if built(r)}
         games[rot["key"]] = (game, prog)
-        office.draw(ROOT, ROTATIONS, career, games, rot["key"])
+        office.draw(ROOT, ROTATIONS, career, games, rot["key"], CUES)
+        CUES.clear()
     except Exception as e:  # noqa: BLE001
         print(f" (office.html wasn't redrawn: {type(e).__name__}: {e})")
 
 
 def main(argv):
+    CUES.clear()
     career = load_career()
     rot = rotation(career["current"])
     if rot is None or not built(rot) or not department_open(rot):

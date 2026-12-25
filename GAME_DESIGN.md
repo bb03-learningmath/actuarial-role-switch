@@ -60,6 +60,16 @@ Redo clears pay nothing but count in the next review.
 - If a checker crashes on the learner's files, `run_checks` keeps the finished sections and adds a "Checker stopped" row.
 - After changing the game layer: `python -m unittest playtest.test_game`.
 
+## Sound
+
+- `sound.js` synthesises every tune and effect in the browser and is placed inside both pages, so there are no audio files and nothing to download.
+- A command names its sounds with `cue("tick")`; the names are the keys of `FX`. `office.draw` writes them, the scene and the page's
+  contents to `office_live.js`. An open office page loads that file every 2 seconds and swaps its contents without a reload, because a reload would stop the music.
+- `office.scene()` picks the tune: `signoff` when a level has no missions left, `boss` when a boss is next, otherwise the department key. A new
+  department needs an entry in `TRACKS`.
+- Failure sounds are short and soft, and none is a buzzer: checking unfinished work is normal use.
+- After a change: `node playtest/sound.js <office.html>` measures every sound, and `node playtest/live.js <rig base> <name>` plays through the scenes with a tab open.
+
 ## Review (sign-off)
 
 `python play.py review` scores the active variant. Per problem: 2 first try, 1 no hints, 1 per habit (6), plus Priya's Status if recorded (ready 2, edits 1,

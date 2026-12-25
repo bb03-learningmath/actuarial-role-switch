@@ -5,6 +5,7 @@ The checker is replaced by made-up rows, so the tests need no workbooks and hold
 import contextlib
 import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -36,10 +37,12 @@ class Game(unittest.TestCase):
         self.level, self.extra, self.cell = 0, [], None
         P.run_checks = lambda rot, prob, solution=False: self.rows(prob)
         P.read_named = lambda *a: self.cell
+        self.keep_open, P.open_file = P.open_file, lambda f: None
         P.git_original = lambda f: f.write_text("blank") and True
 
     def tearDown(self):
         P.ROOT, P.run_checks, P.read_named, P.git_original = self.keep
+        P.open_file = self.keep_open
         shutil.rmtree(self.dir)
 
     def rows(self, prob):
@@ -255,6 +258,46 @@ class Game(unittest.TestCase):
                                        [("Models", "WARN", label, "")])
         self.assertTrue(flags)
         self.assertTrue(habits["stated"])
+
+    # ---- sound: the terminal names a sound, the open office page plays it
+    def live(self):
+        t = (self.dir / "office_live.js").read_text(encoding="utf-8").strip()
+        return json.loads(t[len("officeLive("):-2])
+
+    def test_every_sound_and_scene_exists_in_the_player(self):
+        js = (REPO / "sound.js").read_text(encoding="utf-8")
+        fx, tunes = js.split("const FX = {")[1].split("\n}")[0], js.split("const TRACKS = {")[1].split("\n}")[0]
+        src = (REPO / "play.py").read_text(encoding="utf-8")
+        used = {n for call in re.findall(r"^\s+cue\((.*)\)$", src, re.M) for n in re.findall(r'"([a-z]+)"', call) if n != "card" or "waiting" not in call}
+        self.assertGreater(len(used), 12)
+        for name in used:
+            self.assertRegex(fx, rf"(?m)^  {name}: \[")
+        for name in [r["key"] for r in P.ROTATIONS] + ["boss", "signoff", "gallery"]:
+            self.assertRegex(tunes, rf"(?m)^  {name}: \{{")
+
+    def test_sounds_and_scene_follow_the_game(self):
+        self.do("play")
+        self.assertIsNone(self.live()["cue"])  # nothing to say on the first look
+        self.assertEqual(self.live()["scene"], "pricing")
+        self.do("play")
+        self.assertEqual(self.live()["cue"]["names"], ["again"])
+        self.level, self.extra = 4, [("Memo", "FAIL", "one boss check is still open", "")]
+        self.do("play")
+        self.assertEqual((self.live()["cue"]["names"], self.live()["scene"]), (["tick"] * 4 + ["enter"], "boss"))
+        first = self.live()["cue"]
+        self.do("office")  # opening the page keeps what has not been heard yet
+        self.assertEqual(self.live()["cue"], first)
+        self.level, self.extra, self.cell = 9, [], "Written"
+        self.do("play")
+        self.assertEqual(self.live()["cue"]["names"], ["ask"])
+        self.do("card", "1")
+        self.do("play")
+        self.assertEqual((self.live()["cue"]["names"], self.live()["scene"]), (["boss", "levelup"], "pricing"))
+
+    def test_live_page_is_the_same_page(self):
+        self.do("play")
+        self.assertIn(self.live()["page"], self.page())
+        self.assertNotIn("<script", self.live()["page"])
 
     # ---- the decision card locks once the boss's checks pass
     def test_card_is_open_until_the_checks_pass(self):

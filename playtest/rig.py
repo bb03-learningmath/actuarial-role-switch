@@ -46,7 +46,7 @@ def build(base):
     t = base / "template"
     shutil.rmtree(t, ignore_errors=True)
     t.mkdir(parents=True)
-    for f in ("play.py", "office.py", "README.md", "glossary.json"):
+    for f in ("play.py", "office.py", "sound.js", "README.md", "glossary.json"):
         if (REPO / f).exists():
             shutil.copy(REPO / f, t / f)
     for extra in REPO.glob("game_*.py"):

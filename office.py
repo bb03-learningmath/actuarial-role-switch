@@ -9,7 +9,10 @@ game, so the two look like one family. All characters are generic drawn figures,
 from __future__ import annotations
 
 import html
+import json
+import time
 from datetime import datetime
+from pathlib import Path
 
 E = html.escape
 ALL_BADGES = [("First try", "1ST", "a boss cleared on the first check"),
@@ -655,12 +658,12 @@ def _state(rot, g, p, career):
     notes += ["Flag: " + f for f in flags[:3]]
     if unstated:
         notes.append("A judgement call isn't written down yet.")
-    return {"v": v, "variant": variant_label(g, v), "probs": probs, "prob": prob, "m": m, "risk": risk, "typed": typed,
+    return {"key": rot["key"], "v": v, "variant": variant_label(g, v), "probs": probs, "prob": prob, "m": m, "risk": risk, "typed": typed,
             "notes": notes, "badges": earned, "kpi": k, "passed": v in p["variants_passed"], "rank": rank_name(g, p),
             "folder": problem_folder(rot, prob) if prob else None, "stuck": pstate(p, prob["id"])["stuck"] if prob else 0}
 
 
-def render_page(rotations, career, games, here):
+def render_page(rotations, career, games, here, cue=None, v=0):
     from play import calls_made, career_title, career_xp, info_level, last_time, next_step, pstate, rel, who, words_in
     rot = next(r for r in rotations if r["key"] == here)
     g, p = games[here]
@@ -724,7 +727,7 @@ def render_page(rotations, career, games, here):
     client = g.get("variants", {}).get(s["v"], {}).get("client", g.get("client", ""))
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{E(rot["name"])}: the office</title>
-<style>{CSS}{EXTRA_CSS}</style></head><body>
+<style>{CSS}{EXTRA_CSS}</style></head><body><div id="page">
 <header class="top"><div class="brand">{HEADER_LOGO}
 <div><b>Actuarial Role Switch</b><span class="muted">{E(rot["name"])} · client: {E(client)}</span></div></div>
 <div class="kp"><span class="muted">Variant</span><b>{E(s["variant"])}</b></div>
@@ -752,16 +755,17 @@ def render_page(rotations, career, games, here):
 <section class="card wide"><h2>Staff ID, stickers and passport</h2><div class="idrow">{id_card(g["ranks"], p["rank"], career_xp(), rot["name"], rot["name"].upper())}
 {stickers(s["badges"], [b[0] for b in ALL_BADGES])}
 <div>{passport(rotations, career)}</div></div></section>
-<p class="foot">Updated {datetime.now():%d %b %Y, %H:%M}. Refresh this tab after each python play.py. All companies and people are fictional.</p>
-</main><script>
-document.getElementById("copy").onclick = async (e) => {{
+<p class="foot">Updated {datetime.now():%d %b %Y, %H:%M}. This tab updates itself after each command. All companies and people are fictional.</p>
+</main></div><script>
+document.addEventListener("click", async (e) => {{  // on the document: the page's contents are swapped while it is open
+  if (e.target.id !== "copy") return
   const t = document.getElementById("cmd").textContent
   try {{ await navigator.clipboard.writeText(t) }} catch {{
     const s = getSelection(); s.removeAllRanges(); const r = document.createRange()
     r.selectNodeContents(document.getElementById("cmd")); s.addRange(r); document.execCommand("copy") }}
   e.target.textContent = "Copied"; setTimeout(() => {{ e.target.textContent = "Copy" }}, 1500)
-}}
-</script></body></html>"""
+}})
+</script>{sound(scene(s), cue, v, live=True)}</body></html>"""
 
 
 def first_name_of(g, key):
@@ -786,9 +790,46 @@ def render_gallery(rotations, games):
 <header class="top"><div class="brand">{HEADER_LOGO}<div><b>Actuarial Role Switch</b><span class="muted">Comic gallery</span></div></div>
 <div class="kp"><span class="muted">Strips unlocked</span><b>{len(strips)}</b></div>
 <a class="next" href="office.html" style="color:#fff;text-decoration:none">← back to the office</a></header>
-<div class="gal">{body}</div></body></html>"""
+<div class="gal">{body}</div>{sound("gallery")}</body></html>"""
 
 
-def draw(root, rotations, career, games, here):
-    (root / "office.html").write_text(render_page(rotations, career, games, here), encoding="utf-8")
+def scene(s):
+    """Which music fits: a finished level, a boss, or the floor you're on."""
+    if s["m"] is None:
+        return "signoff"
+    return "boss" if s["m"].get("boss") else s["key"]
+
+
+def in_script(data):
+    return json.dumps(data).replace("</", "<\\/")
+
+
+def sound(where, cue=None, v=0, live=False):
+    """The sound button and player. Without sound.js the page simply stays silent."""
+    js = Path(__file__).with_name("sound.js")
+    if not js.exists():
+        return ""
+    return f"<script>window.SOUND = {in_script({'scene': where, 'cue': cue, 'v': v, 'live': live})}</script><script>{js.read_text(encoding='utf-8')}</script>"
+
+
+def last_cue(path):
+    """The sounds of an earlier command, kept so that opening the page straight after it still plays them."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8").strip()[len("officeLive("):-2])["cue"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def draw(root, rotations, career, games, here, cues=()):
+    """cues: names from FX in sound.js for what this command did. An open office page reads office_live.js and updates itself."""
+    now, live = int(time.time() * 1000), root / "office_live.js"
+    cue = {"id": str(now), "at": now, "names": list(cues)} if cues else last_cue(live)
+    page = render_page(rotations, career, games, here, cue, now)
+    (root / "office.html").write_text(page, encoding="utf-8")
     (root / "gallery.html").write_text(render_gallery(rotations, games), encoding="utf-8")
+    inner = page.split('<div id="page">', 1)[1].split("</main></div>", 1)[0] + "</main>"
+    g, p = games[here]
+    where = scene(_state(next(r for r in rotations if r["key"] == here), g, p, career))
+    tmp = root / "office_live.js.tmp"  # swapped in whole, so an open page never reads half a file
+    tmp.write_text(f"officeLive({in_script({'v': now, 'cue': cue, 'scene': where, 'page': inner})});\n", encoding="utf-8")
+    tmp.replace(live)
